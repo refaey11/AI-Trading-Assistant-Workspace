@@ -144,6 +144,7 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     print(json.dumps(run(args.events, args.mtf, args.output), indent=2))
+    return 0
 
 
 if __name__ == "__main__":
