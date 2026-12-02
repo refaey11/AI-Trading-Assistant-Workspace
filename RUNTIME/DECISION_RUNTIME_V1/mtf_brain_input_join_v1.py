@@ -75,7 +75,11 @@ def join_mtf_to_events(events: pd.DataFrame, mtf: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("mtf: duplicate timestamps")
 
     for field in REQUIRED_MTF_FIELDS:
-        values = pd.to_numeric(mtf[field], errors="coerce")
+        raw = mtf[field]
+        boolean_mask = raw.map(lambda value: isinstance(value, (bool, np.bool_)))
+        if boolean_mask.any():
+            raise ValueError(f"mtf: boolean values in {field}")
+        values = pd.to_numeric(raw, errors="coerce")
         if values.isna().any():
             raise ValueError(f"mtf: non-numeric/NaN values in {field}")
         if not np.isfinite(values.to_numpy(dtype=float)).all():
@@ -140,7 +144,6 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     print(json.dumps(run(args.events, args.mtf, args.output), indent=2))
-    return 0
 
 
 if __name__ == "__main__":

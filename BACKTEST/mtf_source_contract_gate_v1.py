@@ -75,7 +75,8 @@ def inspect(path: Path) -> dict[str, object]:
         numeric = pd.to_numeric(raw, errors="coerce")
         blank_tokens = raw.astype("string").str.strip().eq("").fillna(False)
         missing_mask = raw.isna() | blank_tokens
-        invalid_mask = numeric.isna() & ~missing_mask
+        boolean_mask = raw.map(lambda value: isinstance(value, (bool, np.bool_)))
+        invalid_mask = numeric.isna() & ~missing_mask & ~boolean_mask
         non_finite_mask = pd.Series(
             np.isinf(numeric.to_numpy(dtype=float)),
             index=df.index,
@@ -86,6 +87,12 @@ def inspect(path: Path) -> dict[str, object]:
             source_issues.append(
                 f"BLOCKED_MTF_MISSING_SOURCE_VALUE:{field}:"
                 f"count={int(missing_mask.sum())}:rows={rows}"
+            )
+        if boolean_mask.any():
+            rows = df.index[boolean_mask].tolist()[:20]
+            source_issues.append(
+                f"BLOCKED_MTF_BOOLEAN_SOURCE_FIELD:{field}:"
+                f"count={int(boolean_mask.sum())}:rows={rows}"
             )
         if invalid_mask.any():
             rows = df.index[invalid_mask].tolist()[:20]

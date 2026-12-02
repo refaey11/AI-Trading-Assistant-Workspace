@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,7 +123,7 @@ def brain_row(row: pd.Series) -> dict[str, Any]:
     out: dict[str, Any] = {"volume_available": False}
     for field in MTF_REQUIRED_FIELDS:
         raw = row[field]
-        if isinstance(raw, bool):
+        if isinstance(raw, (bool, np.bool_)):
             raise ValueError(f"BLOCKED_MTF_NON_NUMERIC_FIELD:{field}:{raw!r}")
         try:
             value = float(raw)

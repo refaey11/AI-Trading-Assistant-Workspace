@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -62,6 +63,20 @@ def test_asof_join_rejects_non_finite_mtf_source_values() -> None:
     )
     mtf.loc[0, "mtf_trend_score"] = float("inf")
     with pytest.raises(ValueError, match="non-finite values in mtf_trend_score"):
+        MODULE.join_mtf_to_events(events, mtf)
+
+
+@pytest.mark.parametrize("field", MODULE.REQUIRED_MTF_FIELDS)
+def test_runtime_mtf_join_rejects_boolean_source_fields(field: str) -> None:
+    events = pd.DataFrame({"timestamp": ["2024-01-02T08:30:00Z"]})
+    mtf = pd.DataFrame(
+        {
+            "timestamp": ["2024-01-02T08:00:00Z"],
+            **{name: [1.0] for name in MODULE.REQUIRED_MTF_FIELDS},
+        }
+    )
+    mtf[field] = np.bool_(True)
+    with pytest.raises(ValueError, match=rf"boolean values in {field}"):
         MODULE.join_mtf_to_events(events, mtf)
 
 
@@ -185,6 +200,16 @@ def test_mtf_gate_normalizes_explicit_offsets_to_utc(tmp_path: Path) -> None:
     assert report["status"] == "PASS"
     assert report["min_timestamp"] == "2024-01-02T08:00:00+00:00"
     assert report["max_timestamp"] == "2024-01-02T08:00:00+00:00"
+
+
+@pytest.mark.parametrize("field", MTF_GATE.REQUIRED)
+def test_mtf_source_gate_rejects_boolean_numeric_fields(tmp_path: Path, field: str) -> None:
+    source = _write_mtf_source(tmp_path / f"boolean-{field}.csv", ["2024-01-02T10:00:00+02:00"])
+    frame = pd.read_csv(source)
+    frame[field] = np.bool_(True)
+    frame.to_csv(source, index=False)
+    with pytest.raises(SystemExit, match=rf"BLOCKED_MTF_BOOLEAN_SOURCE_FIELD:{field}:count=1"):
+        MTF_GATE.inspect(source)
 
 
 def test_mtf_gate_rejects_infinite_numeric_source_field(tmp_path: Path) -> None:
@@ -391,6 +416,25 @@ RUNNER_SPEC.loader.exec_module(RUNNER)
 
 def _complete_numeric_mtf_row() -> dict[str, float]:
     return {field: 0.0 for field in RUNNER.MTF_REQUIRED_FIELDS}
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "mtf_trend_score",
+        "M5_trend_regime",
+        "M15_trend_regime",
+        "M30_trend_regime",
+        "H1_trend_regime",
+        "H4_trend_regime",
+        "D1_trend_regime",
+    ],
+)
+def test_canonical_runner_rejects_numpy_boolean_mtf_fields(field: str) -> None:
+    row = _complete_numeric_mtf_row()
+    row[field] = np.bool_(True)
+    with pytest.raises(ValueError, match=rf"BLOCKED_MTF_NON_NUMERIC_FIELD:{field}"):
+        RUNNER.brain_row(pd.Series(row))
 
 
 def test_canonical_runner_mtf_join_excludes_exact_timestamp() -> None:
