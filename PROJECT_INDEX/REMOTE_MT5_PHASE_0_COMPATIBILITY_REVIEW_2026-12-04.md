@@ -145,3 +145,82 @@ This does **not** prove that 2025 was used for tuning; no backtest was run in th
 5. Record the final exact branch/head/merge-ref hashes and complete the Phase 0 closeout report.
 
 Do not start authentication, VPS installation, dashboard, MT5 integration, or execution while any Phase 0 blocker remains.
+
+
+## 10. Continuation review — latest verified state (2026-12-04)
+
+This section supersedes earlier provisional statements in Sections 1–3 and 8 wherever they conflict.
+
+### 10.1 Recovered project checkpoint and authority reconciliation
+
+- Dropbox search recovered `AI_TRADING_ASSISTANT_MASTER_CHECKPOINT_2026-09-02.md`, modified 2026-09-02, plus its checkpoint index and final pointer. This is the newest checkpoint recovered in this review; it is still historical and predates later repository changes.
+- The checkpoint index points to `AI_TRADING_ASSISTANT_MASTER_KB_V1.zip`, but a Dropbox search for that exact name and `MASTER_KB_V1` did not recover the file. No newer current `DO_NOT_TOUCH` / governance handoff was found.
+- The 2026-09-02 checkpoint described TIZ as a process gate and recorded a 2R risk minimum. Those statements are superseded by later authoritative project decisions/source: `docs/TIZ_DECISION_AUTHORITY_CHANGE_2026-11-12.md` sets TIZ to optional metadata only, and the current development-branch canonical Risk Engine sets minimum RR = 3.0 with tolerance 1e-12. Do not use the old checkpoint to roll back current semantics.
+- The recovered checkpoint remains useful for historical architecture and provenance context (Decision Brain protected; Murphy 34/Nison 44; MTF context only; Similarity/memory evidence only; 2025 OOS lock), but it is not a substitute for the missing current Master KB and protected-file list.
+
+### 10.2 Dependency chain synchronized and verified
+
+The stale stacked bases were reconciled using explicit two-parent merge commits, preserving each PR's original head as first parent and adding the latest dependency as second parent. No PR was merged.
+
+| PR | Base SHA | Current head SHA | Merge commit / synchronization | Compare status |
+|---|---|---|---|---|
+| #150 | `34f2f8ca89d0cb1b437d0bdf8bd9fbfd7e5a2f6e` | `a7466eb9c983f3ec5a73532d75dcd2fe21396e89` | Contract branch with recursive metadata-key guard | ahead 12 / behind 0 |
+| #151 | `a7466eb9c983f3ec5a73532d75dcd2fe21396e89` | `cfba94db4dc681b7e600993967a6b38a1cff8a77` | Merged #150 head into API stack | ahead 6 / behind 0 |
+| #152 | `cfba94db4dc681b7e600993967a6b38a1cff8a77` | `f911105715e15ccc7e05685dc8d30160f0e8df00` | Merged #151 head into learning-governance stack | ahead 12 / behind 0 |
+| #153 | `f911105715e15ccc7e05685dc8d30160f0e8df00` | `8ab972c23370858851bc5458c32b622c8736f216` | Merged #152 head into append-only store stack | ahead 5 / behind 0 |
+
+All four PRs are still open, Draft, and unmerged. Latest PR metadata reports mergeable=true for #150–#153. The dependency order remains #150 → #151 → #152 → #153. Do not merge automatically.
+
+### 10.3 Latest exact-head GitHub Actions evidence
+
+All listed workflow runs are GitHub Actions and their `head_sha` matches the corresponding PR head. No CircleCI run was used as acceptance evidence.
+
+| PR | GitHub Actions run | Result |
+|---|---:|---|
+| #150 | 47228945495 — Remote Platform Contracts V1 | PASS — 12 passed |
+| #150 | 47228945493 — Risk Contract Separation Tests | PASS |
+| #150 | 47228945461 — Current Stack Development Backtest 2016–2024 V5.4 | PASS (workflow result only; not a fresh local runtime validation) |
+| #151 | 47229947279 — Remote Platform Contracts V1 | PASS — 15 passed |
+| #151 | 47229947408 — Remote Platform API V1 | PASS — 15 passed |
+| #152 | 47229972923 — Remote Platform Contracts V1 | PASS — 34 passed |
+| #152 | 47229972439 — Remote Platform API V1 | PASS — 34 passed |
+| #153 | 47229999008 — Remote Platform Contracts V1 | PASS — 36 passed |
+| #153 | 47229998977 — Remote Platform API V1 | PASS — 36 passed |
+
+The #152 and #153 pytest commands execute the complete `remote_platform/tests` directory, so the 2025 timestamp/split boundary tests and append-only store tests are included in the reported totals. This corrects the provisional interpretation in the earlier review that only API/contracts tests had run.
+
+### 10.4 Exact source-boundary blocker — 2025 H1 ingestion
+
+The full workflow source confirms the issue:
+
+- `.github/workflows/development-decision-brain-backtest-2016-2024.yml` downloads `/New 8/GBPUSD_H1_2016_2025_MASTER.zip` and extracts `GBPUSD_H1_2016_2025_MASTER.csv`.
+- `BACKTEST/DEV_BACKTEST_RUNNER_V1.py` calls `pd.read_csv` on the complete H1 file and only afterward filters timestamps to 2016–2024.
+- Therefore 2025 rows are downloaded and parsed into the development process before exclusion. This violates the project's stricter no-read/no-ingest 2025 rule.
+- This review did not run the workflow, download the H1 archive, open 2025 rows, or tune against 2025.
+- Dropbox searches for `GBPUSD_H1_2016_2024`, `GBPUSD H1 2016-2024 historical CSV`, and related source names did not find a separate 2016–2024-only H1 archive. The only exact master archive located was the combined 2016–2025 ZIP.
+- Do not edit around this by filtering after read, chunk filtering, or relabeling the combined file. The development workflow must consume a separately supplied and provenance-verified 2016–2024-only source. Until then, do not run the governed development backtest from this workflow.
+
+### 10.5 Updated Phase 0 exit-gate status
+
+| Requirement | Latest status |
+|---|---|
+| Recover current authoritative Master KB / current handoff / protected-file list | BLOCKED — 2026-09-02 checkpoint recovered; current Master KB and current protected-file list not recovered |
+| Verify #150–#153 dependency chain | PASS — synchronized; all comparisons ahead/behind 0 |
+| Latest exact-head GitHub Actions for #150–#153 | PASS — all listed required contract/API suites green |
+| Recursive secret-metadata rejection | PASS — corrected on #150 and carried into #151–#153 |
+| 2025 learning timestamp/split boundaries | PASS — corrected on #152; exact-head suites green on #152 and #153 |
+| TIZ authority alignment | PASS — current metadata-only decision retained; legacy #120 remains incompatible |
+| Development H1 source isolation from 2025 | BLOCKED — workflow downloads/parses combined 2016–2025 source; no separate 2016–2024 archive found |
+| Trusted MT5 source clock and authoritative six-TF MTF producer | BLOCKED / ADAPTER_REQUIRED — PR #147/#148 evidence remains insufficient for trusted UTC and full producer lineage |
+| No public unauthenticated API deployment | PASS — #151 remains health-only; no deployment/public exposure authorized |
+| Runtime / VPS / broker / MT5 connection | NOT_RUN — no claim of working connection or order execution |
+
+**Phase 0 overall remains BLOCKED. Phase 1 is NOT AUTHORIZED.**
+
+## 11. Next actions — still Phase 0 only
+
+1. User/project owner must provide or identify a provenance-verified H1 source that contains only 2016–2024. Do not use the combined 2016–2025 archive.
+2. Recover the current Master Knowledge Base and current protected-file / DO_NOT_TOUCH list, or confirm their authoritative repository paths.
+3. Complete the MT5 raw-capture clock and six-timeframe producer provenance audit without guessing timestamps or synthesizing MTF fields.
+4. Re-run only approved 2016–2024 checks after source isolation is verified; preserve 2025 untouched.
+5. Refresh the closeout report. Phase 0 can be marked PASS only after every blocker above is closed with exact SHA and GitHub Actions evidence.
