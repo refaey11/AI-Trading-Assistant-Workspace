@@ -152,6 +152,7 @@ def audit_archive(path: str | Path) -> dict:
         "clock_status": "UNVERIFIED_NO_UTC_CONVERSION",
         "availability_semantics": "NOT_ESTABLISHED",
         "native_bar_id_status": "NOT_PRESENT_IN_OBSERVED_SEVEN_FIELD_SCHEMA",
+        "gap_status": "NOT_CALCULATED_SESSION_CALENDAR_REQUIRED",
         "production_pivot_eligibility": "BLOCKED",
     }
 
@@ -171,13 +172,16 @@ def main() -> int:
         failed |= result["structural_status"] != "STRUCTURAL_PASS"
         results.append(result)
     years = [r.get("archive_year") for r in results if r.get("archive_year")]
+    missing_years = sorted(set(YEARS) - set(years))
+    duplicate_years = sorted({year for year in years if years.count(year) > 1})
     report = {
         "contract": "MTF_M1_SOURCE_INTAKE_GATE_V1",
         "scope": "2016-2024_ONLY",
         "results": results,
-        "missing_years": sorted(set(YEARS) - set(years)),
+        "missing_years": missing_years,
+        "duplicate_years": duplicate_years,
         "overall_status": "STRUCTURAL_PASS_SOURCE_AUTHENTICATION_STILL_REQUIRED"
-            if not failed and not (set(YEARS) - set(years)) else "INCOMPLETE_OR_REJECTED",
+            if not failed and not missing_years and not duplicate_years else "INCOMPLETE_OR_REJECTED",
         "prohibited_claims": [
             "Do not claim UTC, broker timezone, provider identity, or availability semantics from this report.",
             "Do not generate source_bar_id, pivot_id, MTF features, or Decision Brain inputs from this report.",
