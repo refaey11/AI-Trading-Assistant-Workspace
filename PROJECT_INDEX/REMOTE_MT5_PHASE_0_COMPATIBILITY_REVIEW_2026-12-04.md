@@ -1,0 +1,147 @@
+# Phase 0 — Baseline Recovery and Compatibility Review
+
+**Review date:** 2026-12-04  
+**Mode:** PROJECT_AUDIT / controlled compatibility review  
+**Status:** BLOCKED — Phase 0 remains the only active phase  
+**Repository:** `refaey11/AI-Trading-Assistant-Workspace`  
+**Development base:** `current-stack-dev-backtest-2016-2024-v3`  
+**Audited base SHA:** `34f2f8ca89d0cb1b437d0bdf8bd9fbfd7e5a2f6e`  
+**Product code changed by this review:** No Decision Brain, book evaluator, MTF, or Risk source changed. Narrow corrections were made only in the unmerged `remote_platform` contract/learning PR branches.  
+**Runtime / MT5 / VPS tests:** NOT_RUN  
+**2025 market data:** NOT opened or used in this review.
+
+> This is a source-and-CI audit. It is not a deployment, MT5 connection, broker, or runtime acceptance report.
+
+## 1. Source recovery and authority
+
+- The newest AI Trading Assistant handoff found in the connected personal Library during this review is dated **2026-08-31**. Earlier handoffs are also present (2026-08-12 and 2026-08-16).
+- No newer Library copy of the Master Knowledge Base or a current `DO_NOT_TOUCH` / governance handoff was recovered by the searches performed.
+- GitHub PR #149 contains the remote Exness/MT5 master brief and initial compatibility audit dated 2026-12-04, based on development base SHA `34f2f8ca89d0cb1b437d0bdf8bd9fbfd7e5a2f6e`.
+- The current development branch and its exact HEAD were not advanced or modified by this review.
+
+**Authority gap:** the August Library handoff is too old to establish all current Decision Brain freeze states. Treat current GitHub source/contracts and the user's explicit project boundaries as current evidence, but keep the missing newest Master KB / governance handoff as a Phase 0 blocker. Do not rebuild or modify the existing Brain based on the old handoff.
+
+## 2. Remote platform PR dependency chain
+
+All four PRs remain open, Draft, and unmerged. No merge was performed.
+
+| PR | Base → head | Current finding |
+|---|---|---|
+| #150 | development base → `feature/remote-platform-contracts-v1-2026-12-04` | Contract foundation. Latest code correction for recursive audit-metadata secret rejection was committed; latest reported contract/risk CI is green. |
+| #151 | #150 branch → `feature/remote-platform-health-api-v1-2026-12-04` | Health-only API. Earlier tests passed, but its recorded base SHA predates the latest #150 head; mergeability must be refreshed and tests rerun against the updated stack. |
+| #152 | #151 branch → `feature/remote-platform-learning-governance-v1-2026-12-04` | Learning governance. OOS timestamp/split gaps were corrected in code and tests; one CI run exposed an existing test fixture whose outcome window crossed into 2025. The fixture was moved fully inside 2024, but a fresh green CI result for the corrected head is still required. |
+| #153 | #152 branch → `feature/remote-platform-learning-store-v1-2026-12-04` | Append-only SQLite store. Its earlier tests passed, but its base is behind the latest #152 changes; rebase/synchronize and rerun CI before acceptance. |
+
+Do not merge out of order. The correct order remains #150 → #151 → #152 → #153, only after each PR is reviewed and its latest head/base CI is green.
+
+## 3. CI evidence inspected
+
+### Previously successful checks
+
+- PR #150: contract tests run **47225896866** succeeded; the latest post-correction run **47228945495** succeeded. Risk contract separation run **47228945493** succeeded.
+- PR #151: API run **47226088605** and contract run **47226088573** succeeded on its earlier head/base.
+- PR #152: earlier contract run **47226734136** and API run **47226734502** succeeded before the newly discovered boundary gaps were closed.
+- PR #153: earlier API run **47226977382** and contract run **47226977477** succeeded before the latest #152 base changes.
+
+### Corrected learning branch — CI failure and correction
+
+A fresh CI run against the first OOS-guard correction failed with **1 failed, 30 passed**. The failing case was the default test fixture: a 2024-12-31 decision used a four-hour outcome window that crossed midnight into 2025. The new guard correctly rejected that record. The fixture was then moved to 2024-12-30 so its mature outcome remains inside 2024.
+
+**Current corrected head:** `8d736d423a160e439278dfccda0e8ca8f944f266`  
+**Fresh green CI for this exact corrected head:** NOT YET VERIFIED.
+
+A successful earlier run must not be reused as proof for a later commit.
+
+## 4. Compatibility findings
+
+### 4.1 PR #150 — contracts V1
+
+**Result:** COMPATIBLE WITH A NARROW SECURITY CORRECTION APPLIED; latest CI green.
+
+- Strict Pydantic models, timezone-aware UTC admission, explicit NO_TRADE/abstention states, account/market snapshots, risk authorization, audit events, and alerts are appropriate as a schema foundation.
+- Risk schema limits (minimum RR 3.0; risk cap 1.5%) match the inspected canonical Risk Engine constants. The contract validates a supplied authorization; it does not calculate risk or broker lots.
+- **Finding corrected:** AuditEvent originally checked only top-level metadata keys, so a nested key such as `metadata.details.password` could bypass the secret-key check. The validator now recursively inspects nested dictionaries and lists, and tests cover nested password/token/account-number keys.
+- This remains a schema package, not an auth system or a secure audit store. Deep immutability, retention, encryption-at-rest, and audit persistence remain later-phase concerns.
+
+### 4.2 PR #151 — minimal health API
+
+**Result:** COMPATIBLE ONLY AS AN INTERNAL HEALTH PROBE; NOT APPROVED FOR PUBLIC EXPOSURE.
+
+- Only `GET /healthz` and `GET /api/v1/health` exist.
+- Response explicitly reports `execution_enabled=false`.
+- API docs/OpenAPI are disabled.
+- No account, market, decision, credential, or order endpoints exist.
+- No authentication exists yet. Do not expose this service publicly or deploy it on an internet-facing host before the security phase.
+
+### 4.3 PR #152 — governed learning
+
+**Result:** BLOCKED pending latest-head CI and review of the corrected OOS boundaries.
+
+The first review found that the 2025 guard checked only `decision_at_utc.year`. A 2026 observation could therefore carry 2025 feature timestamps; a late-2024 trade could also carry an outcome window/label timestamp in 2025. Dataset train/validation split timestamps were not required to remain within the declared dataset range.
+
+Corrections now:
+- Reject 2025 in every learning observation timestamp (decision, features-as-of, outcome-window start/end, label availability).
+- Require all training/validation observation timestamps to stay in 2016–2024.
+- Require included candidate-learning years to be 2016–2024.
+- Require train/validation split windows to remain inside the declared dataset interval and within 2016–2024.
+- Add negative tests for 2025 feature timestamps, outcomes crossing into 2025, 2025 split endpoints, out-of-range splits, and out-of-scope included years.
+- Correct the default test fixture so its outcome maturity stays within 2024.
+
+The learning policy now states the latest authoritative TIZ boundary: **TIZ is optional audit metadata only**, and cannot block, allow, or alter decision/risk/execution eligibility. This matches `docs/TIZ_DECISION_AUTHORITY_CHANGE_2026-11-12.md`.
+
+### 4.4 PR #153 — append-only observation store
+
+**Result:** REUSE CANDIDATE; BLOCKED on synchronization with the corrected #152 base and fresh CI.
+
+- SQLite store uses append-only SQL triggers, idempotency by decision_id, and a SHA-256 payload hash.
+- Earlier tests cover persistence/reopen, exact retry, conflicting duplicate, SQL update/delete rejection, and type validation.
+- It is not deployed, not exposed as a public API, and not connected to MT5.
+- Its current PR branch is behind the corrected #152 base. Do not merge until synchronized and retested.
+
+## 5. Existing platform candidates
+
+| Candidate | Result | Evidence / boundary |
+|---|---|---|
+| PR #120 live Decision Runtime | CONFLICT / DO NOT PORT AS-IS | It is based on a different branch, not the current development base. Its runtime invokes `evaluate_tiz_gate` as a hard process gate and blocks when TIZ is not READY. The current authoritative 2026-11-12 decision makes TIZ optional metadata only. It also consumes externally supplied MTF values; it does not solve the missing authoritative MTF producer. It is signal-only and has no broker orders. |
+| PR #146 MT5 read-only monitor | ADAPTER_REQUIRED / UNVERIFIED | No order APIs found. Demo guard relies on `demo`/`trial` substrings in server/company metadata, which is a heuristic, not authoritative account-mode proof. README says it has not been run on the user's terminal. A separate PR #147 audit records operator-reported Python monitor observations, but raw reproducible terminal artifacts are not attached to #146. |
+| PR #147 MT5 raw capture audit | BLOCKED FOR TRUSTED UTC / CANONICAL MTF | Native MQL5 raw timestamps remain unverified against the Python API for all required cases; shift-1 capture is latest-bar sampling, not full missed-bar backfill; Market Watch iteration has no approved FX symbol allowlist; no Demo guard exists in the EA; host clock and six-timeframe boundary/restart evidence remain pending. |
+| PR #148 MTF M1 intake gate | COMPATIBLE FOR STRUCTURAL QA ONLY | Strict isolated 2016–2024 annual GBPUSD M1 ZIP naming/member/row checks. It does not authenticate provider identity, UTC, availability, native IDs, or produce MTF/Brain features. Synthetic tests do not establish real archive authenticity. |
+
+## 6. Existing canonical decision/risk boundaries checked
+
+- `docs/TIZ_DECISION_AUTHORITY_CHANGE_2026-11-12.md` explicitly sets TIZ to optional metadata only. PR #120's hard gate conflicts with this.
+- `RUNTIME/RISK_ENGINE_INTEGRATION_V1/risk_engine_integration_v1.py` confirms canonical minimum RR 3.0, tolerance 1e-12, maximum risk 1.5%, base risk 0.5%, reduced risk after two losses, stop range 0.5–4 ATR, and drawdown breaker. Generic `position_size` is not MT5 lots.
+- Six-timeframe MTF numeric producer/formulas and trusted clock lineage remain unresolved. Do not infer the seven MTF fields or pass unverified timestamps into the canonical join.
+- Murphy remains technical context/direction; Nison confirmation/contradiction only; Similarity evidence only; Risk hard gate; Decision Brain remains existing synthesis. TIZ has no decision authority.
+
+## 7. Official development runner input-boundary conflict
+
+The inspected development workflow downloads and unpacks `GBPUSD_H1_2016_2025_MASTER.zip`. The inspected `BACKTEST/DEV_BACKTEST_RUNNER_V1.py` reads the supplied CSV into a DataFrame and only then filters rows to 2016–2024. Therefore 2025 rows are parsed before exclusion.
+
+This does **not** prove that 2025 was used for tuning; no backtest was run in this review. It does prove the current source path does not satisfy the stricter roadmap rule of never ingesting 2025 into the development runner. Before any governed development run, the runner must receive a source-isolated 2016–2024 file (or an approved source-level partition) so 2025 is not loaded into the development process. Any separate OOS evaluation policy must remain isolated and cannot feed tuning or promotion.
+
+## 8. Phase 0 exit-gate status
+
+| Requirement | Status |
+|---|---|
+| Recover latest authoritative Master KB / current handoff / DO_NOT_TOUCH | BLOCKED — newest Library handoff found is 2026-08-31; newer source not recovered |
+| Verify #150–#153 dependency chain | PARTIAL — chain verified; #151/#153 require base synchronization |
+| Inspect contracts, code, tests, and workflow evidence | PARTIAL — inspected; #152 fresh CI still required |
+| Resolve security and OOS contract gaps found in the review | IN_PROGRESS — #150 corrected and green; #152 corrected but fresh CI not yet green |
+| Reconcile TIZ authority | PASS — PR #120 marked conflict; learning policy corrected |
+| Resolve development runner 2025 input boundary | BLOCKED — source-isolated 2016–2024 input required |
+| Confirm no collision with existing MT5/MTF candidates | PARTIAL — candidates classified; MTF producer/clock remains blocked |
+| User-facing status: present vs absent | PASS — no dashboard/auth/deployment/verified MT5 connection/order executor claimed |
+
+**Phase 0 overall: BLOCKED / IN_PROGRESS.**  
+**Phase 1 is NOT AUTHORIZED TO START.**
+
+## 9. Next actions — remain in Phase 0
+
+1. Obtain or identify the newest authoritative Master KB / governance handoff and protected-file list.
+2. Get fresh green CI on corrected PR #152 head.
+3. Synchronize PR #151 onto the latest #150 branch and PR #153 onto the latest #152 branch; rerun each PR's tests against the resulting merge refs.
+4. Resolve the development runner's H1 source input so the 2016–2024 development process does not load 2025 rows.
+5. Record the final exact branch/head/merge-ref hashes and complete the Phase 0 closeout report.
+
+Do not start authentication, VPS installation, dashboard, MT5 integration, or execution while any Phase 0 blocker remains.
