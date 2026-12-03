@@ -371,3 +371,8 @@ Added:
 **Verification:** GitHub Actions run [47226070447](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226070447), job `api-tests`, completed **SUCCESS**.
 
 This API is not ready for public deployment: authentication, TLS/reverse-proxy configuration, rate limiting, secrets management, and security review are not implemented. No account data or trading endpoints are exposed. No MT5 connection or orders are implemented.
+
+
+## 21. Governing sequential execution roadmap — 2026-12-04
+
+The detailed, phase-gated delivery plan is maintained in [`PROJECT_INDEX/REMOTE_MT5_PLATFORM_SEQUENTIAL_EXECUTION_ROADMAP_V1.md`](REMOTE_MT5_PLATFORM_SEQUENTIAL_EXECUTION_ROADMAP_V1.md). This roadmap is the operational checklist: only one phase may be active, every phase requires an evidence-backed exit gate, and later work must not begin until the current phase is PASS. At roadmap creation, Phase 0 (baseline recovery and dependency lock) is the only active phase. The platform is not deployed; MT5 connectivity is not verified; dashboard and authentication are not built; broker execution is not enabled. The roadmap is a plan, not proof of completion.
