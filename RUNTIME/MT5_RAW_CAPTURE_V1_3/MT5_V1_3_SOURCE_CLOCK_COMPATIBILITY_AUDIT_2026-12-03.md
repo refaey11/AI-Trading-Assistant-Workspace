@@ -123,3 +123,47 @@ Reviewed `MT5_Raw_Capture_Only_V1_3.mq5`, `mt5_csv_ingest_v1_3.py`, and `mt5_raw
 
 These findings do not justify changing the existing V1.3 EA in place. If a complete archive or FX-only capture is required, specify and test a narrow separate adapter/change on an isolated branch after preserving the current raw producer.
 
+## 9. Operator-observed Demo comparison evidence (2026-12-03)
+
+The operator compiled and attached the existing V1.3 EA locally and observed its startup message in the MT5 Experts log. The operator also confirmed the terminal account was Demo. The EA wrote to the MT5 Common Files CSV. Separately, the existing Python read-only monitor successfully returned closed bars and live ticks for `EURUSDm` on M5, M15, M30, H1, H4, and D1. These are operator-provided observations; the raw CSV itself was not attached to this repository change.
+
+### Same-bar comparisons supported by the supplied records
+
+Only comparisons using the same symbol, timeframe, and bar-open timestamp are counted:
+
+| Timeframe | Shared bar-open label | Python observation | Native EA CSV observation | Result |
+|---|---|---|---|---|
+| M15 | 2026-12-03 21:15 UTC label | O 1.08168, H 1.08181, L 1.08152, C 1.08179, tick volume 198 | Raw epoch 1796332500; same OHLC and tick volume | MATCH |
+| M30 | 2026-12-03 21:00 UTC label | O 1.08123, H 1.08181, L 1.08113, C 1.08179, tick volume 534 | Raw epoch 1796331600; same OHLC and tick volume | MATCH |
+| H1 | 2026-12-03 20:00 UTC label | O 1.08162, H 1.08166, L 1.08106, C 1.08123, tick volume 1116 | Raw epoch 1796328000; same OHLC and tick volume | MATCH |
+| M5 | No shared timestamp in the supplied comparison excerpts | Python excerpt showed 21:35, 21:40, 21:45 | Earlier EA excerpt showed 21:25 and 21:30 | NOT COMPARED |
+| H4 | 2026-12-03 16:00 UTC label observed in Python | O 1.08247, H 1.08312, L 1.08095, C 1.08161, tick volume 7413 | No same-bar EA OHLCV row was included in the supplied excerpts | NOT COMPARED |
+| D1 | Python showed closed bars dated 2026-11-30, 2026-12-01, 2026-12-02 | Three stable observations; latest shown bar 2026-12-02 | No matching EA OHLCV rows for those exact dates were included in the supplied excerpts | NOT COMPARED |
+
+The Python monitor output was repeated across polling cycles and remained stable within each reported run. This establishes successful read access and repeatability for the shown samples, not full six-timeframe boundary correctness.
+
+### Evidence interpretation and remaining limits
+
+- Three same-bar native-EA/Python comparisons are supported: M15, M30, and H1. These are positive spot checks of raw native epoch labels against the Python API's displayed UTC bar-open labels and matching OHLC/tick-volume values.
+- M5 is explicitly not a match yet: the supplied excerpts do not contain a common bar-open timestamp. An earlier assistant statement that M5 was matched was incorrect and is superseded by this timestamp-aligned review.
+- H4 and D1 Python reads succeeded, but the supplied excerpts do not contain corresponding native EA OHLCV rows for the exact same bar timestamps; they remain un-compared.
+- The displayed UTC labels for native raw epochs are comparison labels derived for review; the CSV contract's `bar_time_utc_status=UNVERIFIED` remains unchanged. Do not change the schema status or treat these spot checks as complete clock-provenance acceptance.
+- Host clock synchronization source and uncertainty were not provided. No trusted `retrieved_at_utc` claim is made.
+- The user-reported successful EA startup, Demo account, and Python reads do not establish quiet-feed, session-gap, restart, missed-bar recovery, or all-six-timeframe close-boundary behavior.
+- Forex-only symbol filtering is still absent; the observed CSV included non-FX instruments (e.g. metals and crypto) as well as FX symbols.
+- No Decision Runtime/canonical MTF join, derived feature, backtest, or order execution was enabled.
+
+### Updated gate status after operator observations
+
+| Gate | Status |
+|---|---|
+| Python read access on M5/M15/M30/H1/H4/D1 | OBSERVED PASS for supplied samples |
+| Native EA ↔ Python same-bar spot comparison | PARTIAL PASS (M15/M30/H1 only) |
+| M5 same-bar comparison | PENDING |
+| H4 same-bar comparison | PENDING |
+| D1 same-bar comparison | PENDING |
+| Full six-timeframe close-boundary / quiet-feed / restart behavior | PENDING |
+| Host clock synchronization and uncertainty | PENDING |
+| Forex-only symbol filtering | PENDING |
+| Native EA UTC promotion / canonical UTC MTF admission | BLOCKED |
+| Decision Runtime integration and trading execution | NOT AUTHORIZED |
