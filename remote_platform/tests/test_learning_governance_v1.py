@@ -14,7 +14,7 @@ from remote_platform.learning_governance_v1 import (
 
 
 UTC = timezone.utc
-NOW = datetime(2024, 12, 31, 20, 0, tzinfo=UTC)
+NOW = datetime(2024, 12, 30, 20, 0, tzinfo=UTC)
 HASH = "a" * 64
 
 
