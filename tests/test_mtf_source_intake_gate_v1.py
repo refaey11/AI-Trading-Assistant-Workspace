@@ -33,8 +33,8 @@ class SourceIntakeGateTests(unittest.TestCase):
             path = self.make_zip(
                 tmp, "HISTDATA_COM_MT_GBPUSD_M12020.zip",
                 "DAT_MT_GBPUSD_M1_2020.csv",
-                "date,time,open,high,low,close,volume\\n"
-                "20200102,000000,1.1,1.2,1.0,1.15,12\\n",
+                "date,time,open,high,low,close,volume\n"
+                "20200102,000000,1.1,1.2,1.0,1.15,12\n",
             )
             result = audit_archive(path)
             self.assertEqual(result["rows"], 1)
