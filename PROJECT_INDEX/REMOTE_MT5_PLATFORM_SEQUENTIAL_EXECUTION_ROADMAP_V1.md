@@ -246,7 +246,7 @@ Only one phase may be active.
 
 | Phase | Name | Status | Evidence / blocker |
 |---|---|---|---|
-| 0 | Baseline recovery and dependency lock | IN_PROGRESS | Refresh source-level review of PRs #149–#153 and dependencies |
+| 0 | Baseline recovery and dependency lock | BLOCKED / IN_PROGRESS | See `PROJECT_INDEX/REMOTE_MT5_PHASE_0_COMPATIBILITY_REVIEW_2026-12-04.md`; Phase 1 remains locked until all blockers close |
 | 1 | Security design and authentication | NOT_STARTED | Must wait for Phase 0 PASS |
 | 2 | Read-only MT5 Demo Agent | NOT_STARTED | Must wait for Phase 1 PASS |
 | 3 | API, database, agent channel | NOT_STARTED | Must wait for Phase 2 PASS |
@@ -303,11 +303,11 @@ The following is the recorded status from the current project handoff and must b
 
 ## 10. Immediate next task — Phase 0 only
 
-1. Fetch and inspect the exact current source and tests on PR branches #150, #151, #152, and #153.
-2. Confirm the base/head dependency chain and branch heads.
-3. Inspect relevant PR #149 documentation and reconcile any inconsistencies.
-4. Re-run or verify exact CI evidence for each head commit.
-5. Produce a Phase 0 closeout report with all remaining blockers and a precise Phase 1 handoff.
-6. Mark Phase 0 PASS only when its exit gate is satisfied. Until then, do not implement authentication or later phases.
+1. Recover the newest authoritative Master KB / governance handoff and protected-file list.
+2. Resolve the exact PR #150–#153 chain, including base synchronization and fresh CI on each latest merge ref.
+3. Close the recursive secret-metadata and 2025 timestamp/split boundary findings with green CI evidence.
+4. Resolve the official development runner's 2025 source-ingestion boundary; no 2025 tuning or development selection.
+5. Complete the evidence-backed Phase 0 closeout report.
+6. Mark Phase 0 PASS only when every blocker and exit criterion is satisfied. Until then, do not implement authentication or later phases.
 
 **Reminder:** The user wants steady completion without wandering. Be persistent on errors, but never bypass a gate to appear fast.
