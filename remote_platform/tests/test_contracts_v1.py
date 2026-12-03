@@ -109,3 +109,15 @@ def test_blocked_risk_never_carries_trade_direction():
             symbol="EURUSD", direction=Direction.SELL, reason="Missing MTF",
             authorized_at_utc=NOW, expires_at_utc=NOW + timedelta(minutes=1),
         )
+
+
+def test_audit_event_rejects_sensitive_metadata_keys():
+    from remote_platform.contracts_v1 import AuditEvent
+
+    with pytest.raises(ValidationError):
+        AuditEvent(
+            event_id=uuid4(), correlation_id=uuid4(), actor="system",
+            action="snapshot_ingested", outcome="accepted",
+            occurred_at_utc=NOW, component_version="agent-v1",
+            metadata={"account_number": "do-not-store"},
+        )
