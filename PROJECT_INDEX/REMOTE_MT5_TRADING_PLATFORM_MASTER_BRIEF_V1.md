@@ -338,3 +338,20 @@ Verified on the audited development base:
 **Phase 0:** PARTIALLY COMPLETE — inventory and initial compatibility classifications are recorded. Formal schemas, threat model, exact PR stack reconciliation, and deployment review remain open.
 
 **Audit execution:** source inspection only. No tests were executed in this audit. No product code changed. No MT5 connection or trade was attempted. No 2025 data was read or used.
+
+
+## 17. First implementation increment — 2026-12-04
+
+PR [#150 — Remote Platform Contracts V1](https://github.com/refaey11/AI-Trading-Assistant-Workspace/pull/150) was opened from isolated branch `feature/remote-platform-contracts-v1-2026-12-04`, based directly on the approved development base SHA.
+
+Added under `remote_platform/`:
+- Strict Pydantic contracts for account snapshots, market snapshots, decision results, risk authorizations, audit events, and alerts.
+- Explicit UTC-only validation. Unverified source-clock records cannot populate normalized UTC bar-open/bar-close/availability fields.
+- Decision state invariants: non-signal results must be NO_TRADE with explicit reasons.
+- Risk authorization V1 requires minimum 3R, a risk contract version, an account snapshot reference, and expiry; the schema validates output and does not calculate risk.
+- Audit metadata rejects sensitive credential/account-number keys.
+- Scoped package metadata and a dedicated GitHub Actions unit-test workflow.
+
+**Verification:** GitHub Actions run [47225896866](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47225896866), job `contract-tests`, completed **SUCCESS**. This is a schema/unit-test pass only, not MT5, broker, dashboard, deployment, or trading verification.
+
+**Implementation status:** contracts V1 added on an unmerged draft PR. No MT5 connection, dashboard, API server, database, order endpoint, or broker execution exists yet. No 2025 data used.
