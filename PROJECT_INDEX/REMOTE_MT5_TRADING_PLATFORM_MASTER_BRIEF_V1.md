@@ -371,3 +371,24 @@ Added:
 **Verification:** GitHub Actions run [47226070447](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226070447), job `api-tests`, completed **SUCCESS**.
 
 This API is not ready for public deployment: authentication, TLS/reverse-proxy configuration, rate limiting, secrets management, and security review are not implemented. No account data or trading endpoints are exposed. No MT5 connection or orders are implemented.
+
+
+## 19. Governed learning & improvement foundation — 2026-12-04
+
+PR [#152 — Governed Learning and Improvement V1](https://github.com/refaey11/AI-Trading-Assistant-Workspace/pull/152) adds:
+- Point-in-time learning observation contracts that bind decision IDs, evidence as-of time, source manifest hash, feature/Brain/Risk versions, and outcome windows.
+- Outcome labels cannot become available before the outcome window closes; future features are rejected.
+- NO_TRADE observations are retained without fabricated trade outcomes.
+- Immutable dataset manifest and chronological train/validation split requirements.
+- Candidate experiment records preserve champion/challenger versions, official run/validation artifact hashes, and measured metrics.
+- Candidate evaluation remains blocked until the existing official 2016–2024 governed validation manifest reports PASS.
+- Promotion is manual-only with approver and approval reference; automatic training and promotion are forbidden.
+- 2026 forward/Demo observations may be recorded as OBSERVATION_ONLY but cannot enter candidate training under V1.
+
+**Strict OOS correction:** 2025 is rejected from all learning observations and all dataset ranges, including observation-only. It is not used or read by this work.
+
+**Verification:** GitHub Actions:
+- [47226734136](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226734136) — `contract-tests`: SUCCESS.
+- [47226734502](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226734502) — `api-tests`: SUCCESS.
+
+These are contract/API unit tests only. No ML training, tuning, backtest, live data intake, MT5 connection, or broker execution was run. PR #152 remains a draft stacked on #151 and #150.
