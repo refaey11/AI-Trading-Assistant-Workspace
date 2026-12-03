@@ -210,6 +210,15 @@ class AuditEvent(StrictModel):
     evidence_ids: tuple[str, ...] = ()
     metadata: dict[str, Any] = Field(default_factory=dict)
 
+    @field_validator("metadata")
+    @classmethod
+    def reject_secret_metadata(cls, value: dict[str, Any]) -> dict[str, Any]:
+        forbidden = ("password", "passwd", "token", "secret", "account_number", "login_id", "access_key")
+        bad = [str(key) for key in value if any(term in str(key).lower() for term in forbidden)]
+        if bad:
+            raise ValueError(f"sensitive metadata keys are forbidden: {bad}")
+        return value
+
     @field_validator("occurred_at_utc")
     @classmethod
     def validate_event_time(cls, value: datetime) -> datetime:
