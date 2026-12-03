@@ -28,6 +28,18 @@ class SourceIntakeGateTests(unittest.TestCase):
             self.assertEqual(result["clock_status"], "UNVERIFIED_NO_UTC_CONVERSION")
             self.assertEqual(result["production_pivot_eligibility"], "BLOCKED")
 
+    def test_accepts_single_conventional_header(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.make_zip(
+                tmp, "HISTDATA_COM_MT_GBPUSD_M12020.zip",
+                "DAT_MT_GBPUSD_M1_2020.csv",
+                "date,time,open,high,low,close,volume\\n"
+                "20200102,000000,1.1,1.2,1.0,1.15,12\\n",
+            )
+            result = audit_archive(path)
+            self.assertEqual(result["rows"], 1)
+            self.assertEqual(result["structural_status"], "STRUCTURAL_PASS")
+
     def test_rejects_mixed_year_archive_name(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "GBPUSD_M1_MASTER_2016_2026_V1.zip"
