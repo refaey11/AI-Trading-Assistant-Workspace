@@ -18,7 +18,7 @@ The bot should become better at evaluating its own decisions over time. Improvem
 - The official existing runner remains authoritative. This package does not create a parallel backtest or train a replacement Decision Brain.
 - Until the official 2016–2024 validation manifest passes, candidate-learning eligibility is BLOCKED.
 - New Demo/live observations may be recorded for monitoring and later review, but this V1 contract does not authorize using them for training or tuning.
-- Murphy remains the technical/directional evidence layer; Nison remains confirmation/contradiction only; TIZ remains process-only; Similarity remains historical evidence only; canonical Risk remains a hard gate.
+- Murphy remains the technical/directional evidence layer; Nison remains confirmation/contradiction only; TIZ is optional audit metadata only under the 2026-11-12 authority decision and cannot block, allow, or alter a decision; Similarity remains historical evidence only; canonical Risk remains a hard gate.
 - Learning cannot change frozen book-rule semantics, the canonical 3R risk minimum, risk limits, broker sizing, or execution permissions.
 - Learning cannot create a direction from NO_TRADE or override a hard gate.
 - Automatic training and automatic promotion are disabled.
