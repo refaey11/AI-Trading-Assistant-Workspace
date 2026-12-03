@@ -355,3 +355,19 @@ Added under `remote_platform/`:
 **Verification:** GitHub Actions run [47225896866](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47225896866), job `contract-tests`, completed **SUCCESS**. This is a schema/unit-test pass only, not MT5, broker, dashboard, deployment, or trading verification.
 
 **Implementation status:** contracts V1 added on an unmerged draft PR. No MT5 connection, dashboard, API server, database, order endpoint, or broker execution exists yet. No 2025 data used.
+
+
+## 18. Minimal read-only health API increment — 2026-12-04
+
+PR [#151 — Minimal Read-only Remote Platform Health API V1](https://github.com/refaey11/AI-Trading-Assistant-Workspace/pull/151) is a draft stacked on PR #150.
+
+Added:
+- Optional FastAPI service dependency.
+- `GET /healthz` and `GET /api/v1/health` only.
+- Explicit `execution_enabled=false`.
+- Interactive docs/OpenAPI disabled.
+- Tests for the response and disabled docs routes.
+
+**Verification:** GitHub Actions run [47226070447](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226070447), job `api-tests`, completed **SUCCESS**.
+
+This API is not ready for public deployment: authentication, TLS/reverse-proxy configuration, rate limiting, secrets management, and security review are not implemented. No account data or trading endpoints are exposed. No MT5 connection or orders are implemented.
