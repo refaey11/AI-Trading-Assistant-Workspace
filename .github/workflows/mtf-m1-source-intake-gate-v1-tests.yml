@@ -1,6 +1,7 @@
 name: MTF M1 Source Intake Gate V1 Tests
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - current-stack-dev-backtest-2016-2024-v3
