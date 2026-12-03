@@ -119,10 +119,18 @@ class LearningObservation(StrictModel):
             if (self.outcome_label is None) != (self.realized_r is None):
                 raise ValueError("outcome label and realized_r must be supplied together")
 
-        if self.decision_at_utc.year == 2025:
-            raise ValueError("2025 is locked OOS and is not admitted to this learning system")
-        if self.dataset_use in {DatasetUse.TRAINING, DatasetUse.VALIDATION} and not 2016 <= self.decision_at_utc.year <= 2024:
-            raise ValueError("development learning scope is restricted to 2016-2024")
+        temporal_fields = (
+            self.decision_at_utc,
+            self.features_as_of_utc,
+            self.outcome_window_start_utc,
+            self.outcome_window_end_utc,
+            self.label_available_at_utc,
+        )
+        if any(value is not None and value.year == 2025 for value in temporal_fields):
+            raise ValueError("2025 is locked OOS and is not admitted in any learning timestamp")
+        if self.dataset_use in {DatasetUse.TRAINING, DatasetUse.VALIDATION}:
+            if any(value is not None and not 2016 <= value.year <= 2024 for value in temporal_fields):
+                raise ValueError("all development learning timestamps must remain within 2016-2024")
         if self.dataset_use == DatasetUse.OBSERVATION_ONLY and self.decision_at_utc.year < 2026:
             raise ValueError("observation-only forward records must be from 2026 or later")
         return self
@@ -167,6 +175,8 @@ class LearningDatasetManifest(StrictModel):
         if self.dataset_use in {DatasetUse.TRAINING, DatasetUse.VALIDATION}:
             if not self.included_years:
                 raise ValueError("candidate-learning dataset must declare included years")
+            if any(year < 2016 or year > 2024 for year in self.included_years):
+                raise ValueError("candidate-learning included years must be within 2016-2024")
             if self.start_at_utc.year < 2016 or self.end_at_utc.year > 2024:
                 raise ValueError("candidate-learning time range must be within 2016-2024")
             required = (
@@ -175,6 +185,12 @@ class LearningDatasetManifest(StrictModel):
             )
             if not all(required):
                 raise ValueError("chronological train and validation windows are required")
+            if any(value.year == 2025 for value in required):
+                raise ValueError("training and validation windows cannot contain 2025 OOS")
+            if any(value < self.start_at_utc or value > self.end_at_utc for value in required):
+                raise ValueError("training and validation windows must be contained within the dataset range")
+            if any(value.year < 2016 or value.year > 2024 for value in required):
+                raise ValueError("training and validation windows must remain within 2016-2024")
             if self.training_end_at_utc >= self.validation_start_at_utc:
                 raise ValueError("validation must begin strictly after training ends")
             if self.training_start_at_utc >= self.training_end_at_utc:
