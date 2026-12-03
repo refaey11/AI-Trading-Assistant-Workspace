@@ -171,7 +171,7 @@ class LearningDatasetManifest(StrictModel):
         if self.dataset_use in {DatasetUse.TRAINING, DatasetUse.VALIDATION}:
             if not self.included_years:
                 raise ValueError("candidate-learning dataset must declare included years")
-            if self.start_at_utc.year < 2016 or self.end_at_utc.year > 2025:
+            if self.start_at_utc.year < 2016 or self.end_at_utc.year > 2024:
                 raise ValueError("candidate-learning time range must be within 2016-2024")
             required = (
                 self.training_start_at_utc, self.training_end_at_utc,
