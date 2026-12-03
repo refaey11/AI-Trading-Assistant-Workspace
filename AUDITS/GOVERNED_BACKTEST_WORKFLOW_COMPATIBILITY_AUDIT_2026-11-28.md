@@ -88,3 +88,38 @@ The open producer-lineage audit PR #116 reports that the existing GBPUSD M1-to-s
 **FULL BACKTEST REMAINS BLOCKED. GATE 3C SINGLE-REAL-EVENT PROOF IS THE NEXT GOVERNED GATE.**
 
 No changes to trading semantics, Decision Brain V1, canonical Risk Engine, knowledge files, or data archives are authorized by this audit. Do not acquire or inspect mixed-year sources. Do not infer costs or fabricate execution inputs. First identify a source-proven, physically isolated pre-2025 event slice and the exact approved producer artifacts; then perform the smallest deterministic Gate 3C test. Only after its evidence-backed PASS should the full 2016–2024 backtest workflow be reconciled and considered.
+
+
+## Gate 3C historical execution-path audit — 2026-12-04
+
+### Existing trigger attempts
+- Temporary PR #84 and PR #85 both ran the existing Gate 3C PR workflow against event `2016-04-20T09:00:00Z`.
+- GitHub Actions runs `33569441628` and `33569469753` both failed at the **Acquire governed sources** step. All subsequent steps (event slicing, risk evidence, canonical bundle, E2E, and result contract) were skipped.
+- The available run metadata does not establish the exact acquisition error; the job log endpoint currently returns HTTP 410. Therefore these attempts are **not** evidence of a Brain/Risk E2E failure or pass.
+- Both temporary PRs are closed and unmerged. They are historical diagnostic attempts, not a current successful Gate 3C proof.
+
+### Unsafe source boundary in the old Gate 3C workflow
+The workflow definition in PR #85 explicitly downloads:
+- `/New 8/GBPUSD_H1_2016_2025_MASTER.zip` (mixed-year archive),
+- Historical Context and Historical Outcome memory ZIPs without a physically isolated 2016–2024 artifact contract,
+- Similarity V2 and Retrieval V2 ZIPs without a verified event-safe producer/partition contract.
+
+It then unpacks the H1 archive and reads the full CSV with pandas before selecting the single 2016 event row. It also unpacks mixed memory archives before as-of filtering. This violates the strict 2025 no-acquisition/no-read boundary even though the selected event timestamp is in 2016. Do not rerun this workflow or reuse its acquisition/slicing implementation.
+
+### Gate 3C risk adapter compatibility
+The existing `OOS_2025/build_single_event_risk_evidence_v1.py`:
+- defaults to synthetic evaluation account state (`equity=10000`, `peak_equity=10000`, `prior_loss_streak=0`); the old workflow explicitly passes these values,
+- imports the frozen candidate profile from `OOS_2025/frozen_candidate_risk_profile_v1.py`,
+- creates a 0.75 ATR stop and 2R target before calling the canonical risk calculator,
+- labels the result authoritative within `evaluation_single_event` scope.
+
+This is not automatically interchangeable with the canonical Risk policy contract (minimum RR 3.0). The Gate 3C adapter's 2R contract and synthetic account bootstrap require an explicit compatibility decision and source-backed evaluation account state before this can be treated as a canonical Gate 3C proof. Do not silently change 2R to 3R or weaken the canonical policy.
+
+### Builder semantics and provenance gaps
+- `tools/gate3c_build_single_event_bundle_v1.py` scans CSVs under supplied roots and chooses candidates by required columns/name hints. It reads the selected files and only then performs as-of filtering. It does not independently establish physical year partitioning or immutable source revision.
+- Its MTF gate checks for the expected seven fields, but the producer lineage audit PR #116 confirms that the original Market Structure and six-timeframe score producer/formula were not recovered. Existing MTF output presence alone is not producer provenance.
+- Historical context/outcome and retrieval are selected by schema/name hints and latest row as-of; their source identity, availability timestamp semantics, and physically isolated year coverage are not certified by this selection logic.
+- Similarity V2 raw/current-query producer and preprocessing lineage remain unproven; a historical JSON result file is not a substitute for the verified current-query producer.
+
+### Current Gate 3C disposition
+**GATE 3C IS NOT PROVEN.** The old attempts failed before source acquisition completed; the workflow's mixed-year source handling is prohibited; the risk adapter and MTF producer contracts remain unresolved. The next valid attempt must start from immutable, physically isolated 2016–2024 artifacts and a source-proven event slice, use verified producer/availability semantics, and resolve the 2R-vs-3R/account-state contract before dispatch. No retry of PR #84/#85 workflow as authored.
