@@ -121,3 +121,23 @@ def test_audit_event_rejects_sensitive_metadata_keys():
             occurred_at_utc=NOW, component_version="agent-v1",
             metadata={"account_number": "do-not-store"},
         )
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"details": {"password": "do-not-store"}},
+        {"items": [{"refresh_token": "do-not-store"}]},
+        {"nested": [{"account_number": "do-not-store"}]},
+    ],
+)
+def test_audit_event_rejects_nested_sensitive_metadata_keys(metadata):
+    from remote_platform.contracts_v1 import AuditEvent
+
+    with pytest.raises(ValidationError):
+        AuditEvent(
+            event_id=uuid4(), correlation_id=uuid4(), actor="system",
+            action="snapshot_ingested", outcome="accepted",
+            occurred_at_utc=NOW, component_version="agent-v1",
+            metadata=metadata,
+        )
