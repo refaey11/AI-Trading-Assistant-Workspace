@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "remote-trading-platform-contracts"
+version = "0.1.0"
+description = "Strict read-only data contracts for the governed Exness MT5 remote platform"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.7,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<9"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["remote_platform*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
