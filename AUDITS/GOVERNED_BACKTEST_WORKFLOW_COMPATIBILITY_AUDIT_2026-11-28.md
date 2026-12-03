@@ -56,3 +56,35 @@ Do not run the current workflow. It acquires a mixed 2016–2025 H1 archive, lac
 - No historical dataset was downloaded or opened in this audit.
 - No tests or backtest were run.
 - This document records the compatibility blockers; it is not a PASS, profitability result, or release approval.
+
+
+## Supplemental code and architecture audit — 2026-12-04
+
+This section supersedes any interpretation that the current development runner is the canonical Gate 3C execution path.
+
+### Runner findings verified from source
+- `read_csv()` loads complete CSV inputs before the runner filters H1, Historical Context, and Historical Outcome rows to years <= 2024. This is not compliant with the strict 2025 no-read boundary. A post-load filter does not repair that violation.
+- The runner calls Decision Brain V1 with `similarity=None`; the Similarity implementation is a local shadow lookup over Historical Context rather than the governed Similarity V2 producer/adapter.
+- Context-Aware Retrieval is not consumed as evidence: the runner emits a fixed `CONNECTED_METADATA_ONLY` status and explicitly avoids loading the locked retrieval snapshot.
+- Historical Outcome is reduced to an as-of row-presence boolean; its outcome evidence/statistics are not carried into the decision envelope.
+- The runner constructs SL/TP internally from `0.75 * ATR` and a 3R target. The Risk Engine is then called with synthetic fixed state (`equity=100000`, `prior_loss_streak=0`, `peak_equity=100000`). This is not the authoritative upstream execution/risk evidence path described by the canonical integration plan.
+- The validation manifest currently writes `lookahead: true` and `memory_leakage: true`. These are not interpretable as PASS booleans without a defined schema; the code currently writes them as constants rather than deriving them from completed validation tests. They must not be presented as proof of no-lookahead or no-memory-leakage.
+- The runner's `asof_row()` uses `timestamp <= event timestamp`; source timestamp/availability semantics still need producer-level verification before exact matches can be certified as point-in-time safe.
+
+### Workflow findings verified from source
+- The workflow trigger includes `push: branches: [main]` as well as `workflow_dispatch`. Its name says development backtest, but the automatic push trigger is attached to main.
+- The workflow downloads a mixed 2016–2025 H1 ZIP, then invokes the runner with `--context` instead of required `--market`, and omits required `--mtf`, `--historical-outcome`, `--similarity`, and `--retrieval` arguments. It therefore cannot satisfy the runner CLI contract.
+- No workflow dispatch or backtest was performed.
+
+### Canonical execution sequence correction
+The existing project checkpoint and canonical E2E plan require the Gate 3C real single-event integration proof before any full 2016–2024 backtest. The current runner is not a substitute for that path. The single-event E2E must carry the actual source-backed evidence through:
+Source → MTF → Murphy 34 → Nison 44 → Memory/Retrieval → Knowledge/Decision Handoff → unchanged Decision Brain V1 → Risk/Execution.
+It must use the existing authoritative risk evidence and must not manufacture SL/TP or risk state inside the orchestrator.
+
+### Existing source lineage audit cross-check
+The open producer-lineage audit PR #116 reports that the existing GBPUSD M1-to-six-timeframe candle conversion reconciles for 2016–2024, but the original Market Structure / six-timeframe MTF alignment and Similarity producers/formulas remain unrecovered. This confirms that candle availability is not proof that the required MTF feature producer is available. Do not substitute the separate H4/H1 reader for the fixed six-timeframe MTF contract.
+
+### Updated decision
+**FULL BACKTEST REMAINS BLOCKED. GATE 3C SINGLE-REAL-EVENT PROOF IS THE NEXT GOVERNED GATE.**
+
+No changes to trading semantics, Decision Brain V1, canonical Risk Engine, knowledge files, or data archives are authorized by this audit. Do not acquire or inspect mixed-year sources. Do not infer costs or fabricate execution inputs. First identify a source-proven, physically isolated pre-2025 event slice and the exact approved producer artifacts; then perform the smallest deterministic Gate 3C test. Only after its evidence-backed PASS should the full 2016–2024 backtest workflow be reconciled and considered.
