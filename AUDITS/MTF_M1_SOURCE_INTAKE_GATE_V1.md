@@ -11,7 +11,7 @@ Provide a repeatable, fail-closed structural audit for isolated annual GBPUSD M1
 
 ## Accepted input names
 
-- `HISTDATA_COM_MT_GBPUSD_M12016.zip` through `HISTDATA_COM_MT_GBPUSD_M1204.zip` (the 2024 suffix is `M12024.zip`; filenames are exact and year-specific)
+- `HISTDATA_COM_MT_GBPUSD_M12016.zip` through `HISTDATA_COM_MT_GBPUSD_M12024.zip` (the 2024 suffix is `M12024.zip`; filenames are exact and year-specific)
 - Exactly one CSV member named `DAT_MT_GBPUSD_M1_<year>.csv`
 - At most one companion TXT metadata member
 
