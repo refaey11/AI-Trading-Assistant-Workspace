@@ -316,3 +316,25 @@ If a tool or environment is unavailable, switch to another supported diagnostic 
 ---
 
 **Operating principle:** Keep building, testing, diagnosing, and documenting. Do not confuse persistence with bypassing controls: when a blocker appears, investigate it and find a safe next step; never weaken governance or invent evidence to make progress look faster.
+
+
+## 16. First compatibility audit update — 2026-12-04
+
+Detailed report: [REMOTE_MT5_PLATFORM_COMPATIBILITY_AUDIT_2026-12-04.md](REMOTE_MT5_PLATFORM_COMPATIBILITY_AUDIT_2026-12-04.md).
+
+Verified on the audited development base:
+- Recursive Git tree: 922 entries / 839 files; not truncated.
+- Existing Decision Brain V1, Murphy/Nison evaluators, memory boundaries, market evidence adapter, MTF binding/join code, Gate 3C single-event runner, and canonical Risk Engine integration are present.
+- No verified remote dashboard, frontend, API service, auth service, database deployment, alert service, or broker order executor was found on that base.
+- No root dependency/deployment manifests (`pyproject.toml`, `requirements.txt`, `package.json`, `Dockerfile`, `docker-compose.yml`) were present.
+- PR #120 is a draft based on a different branch; it is a SIGNAL_ONLY candidate and is not integrated into the audited development base.
+- PR #146 contains a read-only MT5 bootstrap prototype, not verified on the user's Windows terminal.
+- PR #147 is an audit document and retains unresolved clock/six-timeframe acceptance blockers.
+- PR #148 is structural annual archive intake only; it does not authenticate source or clock semantics.
+- Existing `mtf_brain_input_join_v1.py` uses `pd.to_datetime(..., utc=True)`; this can localize naive timestamps to UTC without proving source timezone. Do not treat that as clock authentication.
+- Legacy `risk_execution_runtime_v1.py` is not the canonical 3R gate and must not be used for broker sizing/execution.
+- `rule_adapter_execution_bridge_v1.py` maps decision events; it is not a broker order executor.
+
+**Phase 0:** PARTIALLY COMPLETE — inventory and initial compatibility classifications are recorded. Formal schemas, threat model, exact PR stack reconciliation, and deployment review remain open.
+
+**Audit execution:** source inspection only. No tests were executed in this audit. No product code changed. No MT5 connection or trade was attempted. No 2025 data was read or used.
