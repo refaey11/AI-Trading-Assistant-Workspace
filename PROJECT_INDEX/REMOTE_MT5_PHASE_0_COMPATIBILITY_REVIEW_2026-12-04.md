@@ -225,3 +225,33 @@ The full workflow source confirms the issue:
 3. Complete the MT5 raw-capture clock and six-timeframe producer provenance audit without guessing timestamps or synthesizing MTF fields.
 4. Re-run only approved 2016–2024 checks after source isolation is verified; preserve 2025 untouched.
 5. Refresh the closeout report. Phase 0 can be marked PASS only after every blocker above is closed with exact SHA and GitHub Actions evidence.
+
+
+## 12. MT5 / MTF candidate evidence — refreshed 2026-12-04
+
+### PR #146 — read-only MT5 monitor
+
+- Current head: `652d12e4fa1eefa9183f7f658b6337f9df747b14`; open, Draft, unmerged.
+- GitHub Actions: run 46339069122 (V5.4 workflow) and 46339069130 (risk separation) completed successfully. These are repository CI checks, not terminal tests.
+- Source contains no order/trade APIs in the reviewed monitor path. Its Demo guard accepts account metadata when server/company contains `demo` or `trial`; this is a heuristic, not broker-authenticated account-mode proof.
+- The monitor interprets MT5 Python bar timestamps as UTC per MetaQuotes Python API semantics, but does not establish host clock synchronization, broker-specific raw MQL5 serialization equivalence, or full six-timeframe close-boundary behavior.
+- Classification: **ADAPTER_REQUIRED / UNVERIFIED FOR PLATFORM ACCEPTANCE**. No verified user-PC/VPS runtime or broker connection is claimed.
+
+### PR #147 — MT5 Raw Capture V1.3 source-clock audit
+
+- Current head: `ef69af20137befeee7070df9fe782233145637ee`; open, Draft, unmerged.
+- Audit confirms the native EA preserves raw numeric `MqlRates.time` and labels UTC status UNVERIFIED; shift-1 capture is intended to select the prior bar; no order APIs were found.
+- Operator-supplied evidence supports three same-bar comparisons against Python UTC display labels: M15, M30, H1. M5, H4, D1 remain NOT COMPARED in the supplied excerpts.
+- The three spot checks do not promote the native EA timestamp schema to trusted UTC. Host clock synchronization/uncertainty remains unproven.
+- Code review found latest-bar-only capture (no missed-bar backfill), all-visible-Market-Watch symbol capture (no FX allowlist), no EA-enforced Demo guard, and no full quiet-feed/session-gap/restart proof.
+- Classification: **REUSE CANDIDATE FOR RAW CAPTURE ONLY; CLOCK/SCHEMA ACCEPTANCE BLOCKED**.
+
+### PR #148 — MTF M1 source intake gate
+
+- Current head: `a2197e2ff18f3474c085011db898bf6e8f4a89ed`; open, Draft, unmerged.
+- GitHub Actions run 47222483735 (MTF M1 Source Intake Gate V1 Tests) succeeded; run 47222483813 (TIZ Metadata-Only Compatibility) succeeded; run 47222483734 (Risk Contract Separation) succeeded.
+- The intake tool enforces isolated annual 2016–2024 ZIP/member names, structural CSV format, timestamp ordering, numeric/OHLC validity, and archive SHA-256. It explicitly does not authenticate provider, broker/feed lineage, UTC/DST, availability, native bar IDs, or MTF producer formulas.
+- It does not create six-timeframe Brain fields or canonical MTF join inputs.
+- Classification: **COMPATIBLE FOR STRUCTURAL SOURCE QA ONLY; SOURCE AUTHENTICATION / CLOCK / MTF FEATURE PRODUCTION BLOCKED**.
+
+These candidate PRs do not justify connecting raw MT5 data to the Decision Brain yet. Keep V1.3 isolated from the canonical MTF join and Decision Runtime until all source, clock, six-timeframe, Demo, and availability gates are evidenced.
