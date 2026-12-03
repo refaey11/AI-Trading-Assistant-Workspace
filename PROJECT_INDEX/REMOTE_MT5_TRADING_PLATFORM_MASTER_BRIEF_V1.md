@@ -392,3 +392,21 @@ PR [#152 — Governed Learning and Improvement V1](https://github.com/refaey11/A
 - [47226734502](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226734502) — `api-tests`: SUCCESS.
 
 These are contract/API unit tests only. No ML training, tuning, backtest, live data intake, MT5 connection, or broker execution was run. PR #152 remains a draft stacked on #151 and #150.
+
+
+## 20. Durable learning observation store — 2026-12-04
+
+PR [#153 — Append-only Learning Observation Store V1](https://github.com/refaey11/AI-Trading-Assistant-Workspace/pull/153) adds:
+- SQLite-backed durable observation storage.
+- Append-only SQL triggers prevent UPDATE and DELETE.
+- Idempotent append keyed by `decision_id`; exact retries are safe, conflicting duplicate payloads are rejected.
+- Canonical JSON payload SHA-256 stored with each observation.
+- Retrieval by decision ID and record counts by dataset-use class.
+
+**Verification:**
+- [47226977477](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226977477) — `contract-tests`: SUCCESS.
+- [47226977382](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226977382) — `api-tests`: SUCCESS.
+
+These are unit tests for contracts/API/store only. This store is not deployed or connected to MT5 yet; no model training, backtest, or broker execution was performed.
+
+**Dependency chain:** #150 contracts → #151 read-only health API → #152 learning governance → #153 append-only observation store. All remain draft/unmerged.
