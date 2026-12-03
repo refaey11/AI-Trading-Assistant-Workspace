@@ -119,15 +119,12 @@ class LearningObservation(StrictModel):
             if (self.outcome_label is None) != (self.realized_r is None):
                 raise ValueError("outcome label and realized_r must be supplied together")
 
-        if self.dataset_use == DatasetUse.TRAINING and self.decision_at_utc.year == 2025:
-            raise ValueError("2025 is locked OOS and cannot be used for training")
-        if self.dataset_use == DatasetUse.VALIDATION and self.decision_at_utc.year == 2025:
-            raise ValueError("2025 OOS is not admitted by this development learning contract")
-        if self.dataset_use == DatasetUse.OBSERVATION_ONLY and self.decision_at_utc.year == 2025:
-            # OOS can be observed for reporting, never fed into candidate learning.
-            return self
+        if self.decision_at_utc.year == 2025:
+            raise ValueError("2025 is locked OOS and is not admitted to this learning system")
         if self.dataset_use in {DatasetUse.TRAINING, DatasetUse.VALIDATION} and not 2016 <= self.decision_at_utc.year <= 2024:
             raise ValueError("development learning scope is restricted to 2016-2024")
+        if self.dataset_use == DatasetUse.OBSERVATION_ONLY and self.decision_at_utc.year < 2026:
+            raise ValueError("observation-only forward records must be from 2026 or later")
         return self
 
 
@@ -164,10 +161,9 @@ class LearningDatasetManifest(StrictModel):
         if self.end_at_utc <= self.start_at_utc:
             raise ValueError("dataset end must be later than start")
         if 2025 in self.included_years:
-            raise ValueError("2025 is locked OOS and cannot appear in a learning dataset")
-        if any(year < 2016 or year > 2024 for year in self.included_years):
-            if self.dataset_use != DatasetUse.OBSERVATION_ONLY:
-                raise ValueError("candidate-learning datasets must contain only 2016-2024")
+            raise ValueError("2025 is locked OOS and cannot appear in any learning dataset")
+        if self.start_at_utc.year <= 2025 <= self.end_at_utc.year:
+            raise ValueError("dataset time range must not cross the locked 2025 OOS year")
         if self.dataset_use in {DatasetUse.TRAINING, DatasetUse.VALIDATION}:
             if not self.included_years:
                 raise ValueError("candidate-learning dataset must declare included years")
