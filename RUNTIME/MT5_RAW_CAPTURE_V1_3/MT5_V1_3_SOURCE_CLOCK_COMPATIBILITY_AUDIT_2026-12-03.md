@@ -91,3 +91,35 @@ PR #131 is based on PR #130's clock-provenance work and is not a clean independe
 ## 7. Change control
 
 This audit is documentation-only. It does not copy PR #131 code, cherry-pick PR #130/PR #136, modify existing capture modules, modify Decision Brain, run MT5, or enable trading. The branch is based directly on the approved development base SHA above. The PR is for review only and must not be merged until the explicit evidence gates are satisfied.
+
+
+## 8. Native EA code-path review (PR #131 source)
+
+Reviewed `MT5_Raw_Capture_Only_V1_3.mq5`, `mt5_csv_ingest_v1_3.py`, and `mt5_raw_capture_contract_v1_3.py` from the PR #131 branch.
+
+### Confirmed safe properties
+- The EA calls `CopyRates(symbol, tf, 1, 1, rates)`, selecting one prior bar by shift 1.
+- It writes the raw numeric `rates[0].time` value and labels its source `MT5_MQLRATES_DATETIME_RAW`; it does not append a `Z` or claim UTC.
+- The CSV contract requires `bar_time_utc_status=UNVERIFIED` and rejects UTC alignment fields.
+- Source inspection found no trade/order request calls in the reviewed EA. It contains timer, symbol, rates, account/terminal metadata, and file APIs only.
+- Python ingestion parses and validates the CSV without converting the raw bar timestamp into a timezone-aware datetime.
+
+### Runtime acceptance blockers found in code
+1. **Latest-bar-only behavior:** for each symbol/timeframe, the EA stores only the last seen bar key/time. If the terminal is offline or the timer misses several closes, it captures only the currently latest shift-1 bar; it does not backfill every missed closed bar. Treat V1.3 as a rolling latest-bar sampler, not a complete historical recorder.
+2. **Market Watch scope:** `CaptureMarketWatch()` iterates every visible Market Watch symbol. There is no Forex-only filter or explicit approved symbol allowlist. Do not attach it with unrelated instruments visible if the intended dataset is FX-only.
+3. **No Demo-only guard in the EA:** the source does not enforce Demo account mode. The operator must independently confirm the terminal is connected to the intended Demo account before attaching the EA. This does not authorize orders; the reviewed source has no order calls.
+4. **Closed-bar claim remains to be observed:** shift 1 is the intended prior bar selection, but the EA's `is_closed=true` label is a code assertion. Verify it empirically on all six timeframes, including quiet feeds, session gaps, and restart behavior.
+5. **File-level operational behavior:** one shared CSV is appended for all visible symbols/timeframes in the MT5 Common Files area. The operator must preserve the original raw file and record terminal/server identity; do not edit or normalize it before evidence review.
+
+### Compatibility classifications
+| Boundary | Result | Reason |
+|---|---|---|
+| Raw bar timestamp preservation | COMPATIBLE for raw capture only | Numeric source value is retained; UTC status remains UNVERIFIED |
+| Python ingestion | COMPATIBLE for raw evidence only | No timezone conversion; strict raw schema validation |
+| Complete bar-history capture | CONFLICT with a full-history/archive requirement | Missed intermediate bars are not backfilled |
+| FX-only dataset scope | ADAPTER_REQUIRED | Needs explicit symbol allowlist/filter before FX-only use |
+| Demo-only operation | MISSING_SOURCE in EA | No Demo guard; manual terminal verification required |
+| Canonical UTC MTF join | CONFLICT / BLOCKED | No trusted UTC admission evidence yet |
+
+These findings do not justify changing the existing V1.3 EA in place. If a complete archive or FX-only capture is required, specify and test a narrow separate adapter/change on an isolated branch after preserving the current raw producer.
+
