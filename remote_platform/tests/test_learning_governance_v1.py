@@ -183,3 +183,27 @@ def test_2026_demo_observation_can_be_recorded_but_not_used_for_training():
             label_available_at_utc=demo_time + timedelta(hours=1),
             dataset_use=DatasetUse.TRAINING,
         ))
+
+
+def test_2025_oos_is_rejected_even_for_observation_only():
+    oos_time = datetime(2025, 6, 1, tzinfo=UTC)
+    with pytest.raises(ValidationError):
+        LearningObservation(**trade_observation(
+            decision_at_utc=oos_time,
+            features_as_of_utc=oos_time - timedelta(minutes=1),
+            outcome_window_start_utc=oos_time,
+            outcome_window_end_utc=oos_time + timedelta(hours=1),
+            label_available_at_utc=oos_time + timedelta(hours=1),
+            dataset_use=DatasetUse.OBSERVATION_ONLY,
+        ))
+
+
+def test_observation_dataset_manifest_cannot_cross_2025():
+    with pytest.raises(ValidationError):
+        LearningDatasetManifest(**manifest(
+            dataset_use=DatasetUse.OBSERVATION_ONLY,
+            start_at_utc=datetime(2024, 12, 1, tzinfo=UTC),
+            end_at_utc=datetime(2026, 1, 1, tzinfo=UTC),
+            training_start_at_utc=None, training_end_at_utc=None,
+            validation_start_at_utc=None, validation_end_at_utc=None,
+        ))
