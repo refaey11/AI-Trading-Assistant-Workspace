@@ -70,7 +70,7 @@ def audit_archive(path: str | Path) -> dict:
         metadata_members = []
         for info in members:
             name = PurePosixPath(info.filename).name
-            if ".." in PurePosixPath(info.filename).parts or name.startswith("/"):
+            if ".." in PurePosixPath(info.filename).parts or PurePosixPath(info.filename).is_absolute():
                 raise IntakeError("UNSAFE_ARCHIVE_MEMBER_PATH")
             if EXPECTED_CSV_RE.fullmatch(name):
                 csv_members.append(info)
@@ -104,6 +104,8 @@ def audit_archive(path: str | Path) -> dict:
                 if len(record) != 7:
                     raise IntakeError("CSV_ROW_MUST_HAVE_SEVEN_FIELDS")
                 # HistData observed layout: date,time,open,high,low,close,volume.
+                if rows == 0 and record[0].strip().lower() == "date":
+                    continue
                 stamp = _parse_datetime(record[0], record[1], year)
                 try:
                     o, h, low, c, volume = (Decimal(v.strip()) for v in record[2:7])
