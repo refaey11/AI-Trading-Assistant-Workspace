@@ -207,3 +207,47 @@ def test_observation_dataset_manifest_cannot_cross_2025():
             training_start_at_utc=None, training_end_at_utc=None,
             validation_start_at_utc=None, validation_end_at_utc=None,
         ))
+
+
+def test_2025_is_rejected_in_any_learning_observation_timestamp():
+    demo_time = datetime(2026, 6, 1, tzinfo=UTC)
+    with pytest.raises(ValidationError):
+        LearningObservation(**trade_observation(
+            decision_at_utc=demo_time,
+            features_as_of_utc=datetime(2025, 12, 31, 23, 59, tzinfo=UTC),
+            outcome_window_start_utc=demo_time,
+            outcome_window_end_utc=demo_time + timedelta(hours=1),
+            label_available_at_utc=demo_time + timedelta(hours=1),
+            dataset_use=DatasetUse.OBSERVATION_ONLY,
+        ))
+
+
+def test_development_outcome_window_cannot_cross_into_2025():
+    decision = datetime(2024, 12, 31, 23, 0, tzinfo=UTC)
+    with pytest.raises(ValidationError):
+        LearningObservation(**trade_observation(
+            decision_at_utc=decision,
+            features_as_of_utc=decision - timedelta(minutes=1),
+            outcome_window_start_utc=decision,
+            outcome_window_end_utc=datetime(2025, 1, 1, 0, 0, tzinfo=UTC),
+            label_available_at_utc=datetime(2025, 1, 1, 0, 0, tzinfo=UTC),
+        ))
+
+
+def test_learning_manifest_rejects_2025_in_validation_split():
+    with pytest.raises(ValidationError):
+        LearningDatasetManifest(**manifest(
+            validation_end_at_utc=datetime(2025, 1, 1, tzinfo=UTC),
+        ))
+
+
+def test_learning_manifest_requires_splits_inside_dataset_range():
+    with pytest.raises(ValidationError):
+        LearningDatasetManifest(**manifest(
+            training_start_at_utc=datetime(2015, 12, 31, tzinfo=UTC),
+        ))
+
+
+def test_learning_manifest_rejects_out_of_scope_included_years():
+    with pytest.raises(ValidationError):
+        LearningDatasetManifest(**manifest(included_years=(2016, 2024, 2026)))
