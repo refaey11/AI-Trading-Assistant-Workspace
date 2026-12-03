@@ -303,11 +303,10 @@ The following is the recorded status from the current project handoff and must b
 
 ## 10. Immediate next task — Phase 0 only
 
-1. Recover the newest authoritative Master KB / governance handoff and protected-file list.
-2. Resolve the exact PR #150–#153 chain, including base synchronization and fresh CI on each latest merge ref.
-3. Close the recursive secret-metadata and 2025 timestamp/split boundary findings with green CI evidence.
-4. Resolve the official development runner's 2025 source-ingestion boundary; no 2025 tuning or development selection.
-5. Complete the evidence-backed Phase 0 closeout report.
-6. Mark Phase 0 PASS only when every blocker and exit criterion is satisfied. Until then, do not implement authentication or later phases.
+1. Recover the current Master KB and protected-file / DO_NOT_TOUCH list.
+2. Obtain a provenance-verified H1 source isolated to 2016–2024; do not download or parse the combined 2016–2025 source.
+3. Complete trusted MT5 clock and six-timeframe MTF producer lineage review without inferred or synthesized values.
+4. Keep PRs #150–#153 Draft/unmerged pending owner review; their latest dependency chain and GitHub Actions tests are green.
+5. Mark Phase 0 PASS only when every blocker and exit criterion is satisfied. Until then, do not implement authentication or later phases.
 
 **Reminder:** The user wants steady completion without wandering. Be persistent on errors, but never bypass a gate to appear fast.
