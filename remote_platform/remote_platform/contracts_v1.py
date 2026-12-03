@@ -214,21 +214,7 @@ class AuditEvent(StrictModel):
     @classmethod
     def reject_secret_metadata(cls, value: dict[str, Any]) -> dict[str, Any]:
         forbidden = ("password", "passwd", "token", "secret", "account_number", "login_id", "access_key")
-
-        def find_sensitive_keys(item: Any, path: str = "metadata") -> list[str]:
-            found: list[str] = []
-            if isinstance(item, dict):
-                for key, nested in item.items():
-                    key_text = str(key)
-                    if any(term in key_text.lower() for term in forbidden):
-                        found.append(f"{path}.{key_text}")
-                    found.extend(find_sensitive_keys(nested, f"{path}.{key_text}"))
-            elif isinstance(item, (list, tuple)):
-                for index, nested in enumerate(item):
-                    found.extend(find_sensitive_keys(nested, f"{path}[{index}]"))
-            return found
-
-        bad = find_sensitive_keys(value)
+        bad = [str(key) for key in value if any(term in str(key).lower() for term in forbidden)]
         if bad:
             raise ValueError(f"sensitive metadata keys are forbidden: {bad}")
         return value
