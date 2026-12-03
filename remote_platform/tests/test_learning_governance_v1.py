@@ -154,3 +154,32 @@ def test_learning_gate_forbids_automatic_training_and_promotion():
             status=GateStatus.BLOCKED, reasons=("validation pending",),
             automatic_training_enabled=True, checked_at_utc=NOW,
         )
+
+
+def test_dataset_manifest_rejects_date_range_crossing_into_2025():
+    with pytest.raises(ValidationError):
+        LearningDatasetManifest(**manifest(
+            end_at_utc=datetime(2025, 1, 1, tzinfo=UTC)
+        ))
+
+
+def test_2026_demo_observation_can_be_recorded_but_not_used_for_training():
+    demo_time = datetime(2026, 6, 1, tzinfo=UTC)
+    observed = LearningObservation(**trade_observation(
+        decision_at_utc=demo_time,
+        features_as_of_utc=demo_time - timedelta(minutes=1),
+        outcome_window_start_utc=demo_time,
+        outcome_window_end_utc=demo_time + timedelta(hours=1),
+        label_available_at_utc=demo_time + timedelta(hours=1),
+        dataset_use=DatasetUse.OBSERVATION_ONLY,
+    ))
+    assert observed.dataset_use == DatasetUse.OBSERVATION_ONLY
+    with pytest.raises(ValidationError):
+        LearningObservation(**trade_observation(
+            decision_at_utc=demo_time,
+            features_as_of_utc=demo_time - timedelta(minutes=1),
+            outcome_window_start_utc=demo_time,
+            outcome_window_end_utc=demo_time + timedelta(hours=1),
+            label_available_at_utc=demo_time + timedelta(hours=1),
+            dataset_use=DatasetUse.TRAINING,
+        ))
