@@ -26,7 +26,7 @@ Mixed-year master archives are rejected by filename before opening. Any unexpect
 - Numeric/finite values, non-negative volume, OHLC consistency
 - Duplicate timestamps and non-monotonic rows
 
-Gaps are reported as an open issue, not automatically classified as corruption: FX sessions naturally contain non-trading intervals and this tool has no authoritative session calendar.
+Gaps are not calculated in V1 because FX session gaps require an authoritative session calendar. Missing intervals must not be labelled as corruption or silently filled.
 
 ## Explicit non-claims
 
