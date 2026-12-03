@@ -27,3 +27,12 @@ python -m pytest -q
 ```
 
 Passing unit tests validate schema behavior only. They do not prove MT5 connectivity, broker correctness, security deployment, profitability, or execution readiness.
+
+
+## Initial API surface
+
+The optional FastAPI app currently exposes only:
+- `GET /healthz` — minimal liveness response.
+- `GET /api/v1/health` — versioned minimal health response.
+
+Interactive API documentation is disabled in this initial surface. No account/market/decision data, authentication flow, broker endpoint, or order execution is exposed yet. Do not deploy this service publicly until authentication, TLS/reverse-proxy policy, rate limiting, and deployment hardening are implemented and reviewed.
