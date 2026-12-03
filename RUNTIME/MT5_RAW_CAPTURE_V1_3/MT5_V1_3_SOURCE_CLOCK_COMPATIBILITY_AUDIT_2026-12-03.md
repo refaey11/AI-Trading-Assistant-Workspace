@@ -1,0 +1,93 @@
+# MT5 Raw Capture V1.3 — Source Clock Compatibility Audit
+
+**Date:** 2026-12-03  
+**Base branch:** `current-stack-dev-backtest-2016-2024-v3`  
+**Base SHA:** `34f2f8ca89d0cb1b437d0bdf8bd9fbfd7e5a2f6e`  
+**Scope:** Documentation-only audit of V1.3 reuse. No runtime or Decision Brain changes.  
+**Status:** REUSE CANDIDATE — CLOCK/SCHEMA ACCEPTANCE BLOCKED.
+
+## 1. Decision
+
+Reuse the existing V1.3 work as the candidate raw-capture path; do not create a second collector. Do not transplant or execute its timestamp contract as UTC yet. Keep the existing V1/V1.2 code and schemas unchanged. Keep V1.3 isolated from Decision Runtime and the canonical MTF join until the clock and availability contract is explicitly approved.
+
+PR #131 is based on PR #130's clock-provenance work and is not a clean independent patch against the development branch. Its successful GitHub Actions run validates the V1.3 Python contract tests only; it does not prove MQL5 EA compilation, terminal behavior, clock synchronization, or six-timeframe close-boundary behavior.
+
+## 2. Official MetaQuotes references reviewed
+
+1. MqlRates structure: https://www.mql5.com/en/docs/constants/structures/mqlrates  
+   The `time` member is documented as the **period start time**. This is a bar-open label, not a bar-close or first-availability timestamp.
+
+2. Python `copy_rates_from`: https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesfrom_py  
+   MetaQuotes states that MT5 stores tick and bar open time in UTC and that data received from the terminal has UTC time. This is authoritative documentation for the Python integration interface. It does not, by itself, prove that the reviewed native MQL5 EA's custom ISO formatter preserves the same intended time-domain semantics in every broker/terminal build. Validate the native EA output against the Python API on identical symbol/timeframe/bar records before promoting the EA field to trusted UTC.
+
+3. Python `copy_rates_range`: https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesrange_py  
+   Repeats the UTC statement for bars returned by the Python integration.
+
+4. `TimeCurrent`: https://www.mql5.com/en/docs/dateandtime/TimeCurrent  
+   Returns the last known server time, i.e. time of the last quote receipt. It is not a retrieval clock and can remain unchanged when quotes stop arriving.
+
+5. `TimeTradeServer`: https://www.mql5.com/en/docs/dateandtime/timetradeserver  
+   Returns a calculated current trade-server time; calculation occurs in the client terminal and depends on computer time settings. Treat as a diagnostic estimate, not an independently trusted UTC clock.
+
+6. `TimeGMT`: https://www.mql5.com/en/docs/dateandtime/timegmt  
+   Returns GMT calculated taking into account the local computer's DST setting. The result depends on local computer clock/time-zone correctness; do not treat it as synchronized UTC without independent host clock evidence.
+
+7. MetaQuotes explanation of universal time: https://www.mql5.com/en/book/common/timing/timing_gmt  
+   Explicitly describes `TimeGMT() = TimeLocal() + TimeGMTOffset()` and notes accuracy depends on the local computer clock being correctly set.
+
+## 3. Required field semantics
+
+| Field | Safe current meaning | Acceptance |
+|---|---|---|
+| `bar_time_mt5_utc` / raw `MqlRates.time` | MqlRates period-start label; native EA serialization must be cross-checked against Python API on identical bars | UNVERIFIED for native EA until comparison evidence is attached |
+| `bar_time_server` | Preserve raw source value separately if source provides it; do not infer historical broker offset | UNAVAILABLE unless captured distinctly |
+| `bar_close_time_utc` | Exact close instant not supplied by MqlRates.time | MUST NOT be synthesized by adding timeframe duration |
+| `retrieved_at_utc` | Capture observation time from a separately documented, synchronized clock | UNAVAILABLE until host clock source/synchronization/uncertainty are recorded |
+| `TimeCurrent` | Last known quote/server time | Diagnostic only; not retrieval time |
+| `TimeTradeServer` | Terminal-calculated server-time estimate | Diagnostic only |
+| `TimeGMT` | GMT calculated from local machine clock and DST settings | Diagnostic only until host clock trust is established |
+| `is_closed` | EA requests CopyRates shift 1 and marks the selected prior bar closed | Intended path; verify on all six timeframes and session boundaries |
+
+## 4. Compatibility boundary
+
+- Preserve official timeframe family: M5, M15, M30, H1, H4, D1.
+- Preserve raw OHLC, tick volume, real volume, spread, symbol, broker/server identity, source identity, and capture version.
+- Keep tick volume and real volume distinct.
+- Do not emit or infer the seven derived Brain MTF fields.
+- Do not modify `mtf_brain_input_join_v1.py` or `dynamic_mtf_binding_adapter_v1.py`.
+- Do not pass raw or unverified timestamps into the canonical UTC as-of join.
+- V1.3 currently needs a Forex-only symbol filter or a separately approved explicit symbol allowlist before it can be used as the intended FX capture source. Do not silently capture every Market Watch instrument.
+- Do not alter V1/V1.2 schemas or backfill historical provenance.
+- 2016–2024 historical timestamp provenance remains separately blocked; 2025 remains locked and untouched.
+
+## 5. Minimum evidence before V1.3 runtime acceptance
+
+1. Pin the exact terminal build, broker server identity, account mode (Demo), symbol, and capture EA version.
+2. On the same terminal and symbol, compare native EA `MqlRates.time` output with Python `copy_rates_from_pos`/equivalent UTC-aware output for the exact same closed bars across M5/M15/M30/H1/H4/D1.
+3. Preserve raw outputs and comparison results; no manual timezone offsets or timestamp rewriting.
+4. Verify shift-1 closed-bar selection and boundary behavior across a new bar close, quiet feed, weekend/session gap, and terminal restart.
+5. Record host clock synchronization source and measured uncertainty before any host-derived observation time is called trusted UTC.
+6. Keep `bar_close_time_utc` absent unless a separately documented and tested source provides its semantics.
+7. Add deterministic fixtures for missing/stale/out-of-order/duplicate/conflicting rows and preserve old V1/V1.2 compatibility.
+8. Confirm the EA has no trade/order APIs and that runtime remains read-only.
+
+## 6. Current gate status
+
+- V1.3 source code review: REVIEWED.
+- PR #131 Python workflow: PASS (scope limited to its tests).
+- Official MqlRates period-start semantics: DOCUMENTED.
+- Python integration bar UTC semantics: DOCUMENTED.
+- Native EA timestamp equivalence to Python API: PENDING.
+- Host clock synchronization/uncertainty: PENDING.
+- Six-timeframe MT5 Demo boundary evidence: PENDING.
+- Forex-only symbol filtering compatibility: PENDING.
+- V1.3 runtime acceptance: BLOCKED.
+- Decision Runtime / canonical MTF join: NOT CONNECTED.
+- Derived MTF feature production: NOT AUTHORIZED.
+- Historical parity: BLOCKED.
+- 2025 OOS: LOCKED / NOT TOUCHED.
+- Live or demo order execution: NOT AUTHORIZED.
+
+## 7. Change control
+
+This audit is documentation-only. It does not copy PR #131 code, cherry-pick PR #130/PR #136, modify existing capture modules, modify Decision Brain, run MT5, or enable trading. The branch is based directly on the approved development base SHA above. The PR is for review only and must not be merged until the explicit evidence gates are satisfied.
