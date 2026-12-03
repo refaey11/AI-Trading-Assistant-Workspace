@@ -373,6 +373,40 @@ Added:
 This API is not ready for public deployment: authentication, TLS/reverse-proxy configuration, rate limiting, secrets management, and security review are not implemented. No account data or trading endpoints are exposed. No MT5 connection or orders are implemented.
 
 
-## 21. Governing sequential execution roadmap — 2026-12-04
+## 19. Governed learning & improvement foundation — 2026-12-04
 
-The detailed, phase-gated delivery plan is maintained in [`PROJECT_INDEX/REMOTE_MT5_PLATFORM_SEQUENTIAL_EXECUTION_ROADMAP_V1.md`](REMOTE_MT5_PLATFORM_SEQUENTIAL_EXECUTION_ROADMAP_V1.md). This roadmap is the operational checklist: only one phase may be active, every phase requires an evidence-backed exit gate, and later work must not begin until the current phase is PASS. At roadmap creation, Phase 0 (baseline recovery and dependency lock) is the only active phase. The platform is not deployed; MT5 connectivity is not verified; dashboard and authentication are not built; broker execution is not enabled. The roadmap is a plan, not proof of completion.
+PR [#152 — Governed Learning and Improvement V1](https://github.com/refaey11/AI-Trading-Assistant-Workspace/pull/152) adds:
+- Point-in-time learning observation contracts that bind decision IDs, evidence as-of time, source manifest hash, feature/Brain/Risk versions, and outcome windows.
+- Outcome labels cannot become available before the outcome window closes; future features are rejected.
+- NO_TRADE observations are retained without fabricated trade outcomes.
+- Immutable dataset manifest and chronological train/validation split requirements.
+- Candidate experiment records preserve champion/challenger versions, official run/validation artifact hashes, and measured metrics.
+- Candidate evaluation remains blocked until the existing official 2016–2024 governed validation manifest reports PASS.
+- Promotion is manual-only with approver and approval reference; automatic training and promotion are forbidden.
+- 2026 forward/Demo observations may be recorded as OBSERVATION_ONLY but cannot enter candidate training under V1.
+
+**Strict OOS correction:** 2025 is rejected from all learning observations and all dataset ranges, including observation-only. It is not used or read by this work.
+
+**Verification:** GitHub Actions:
+- [47226734136](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226734136) — `contract-tests`: SUCCESS.
+- [47226734502](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226734502) — `api-tests`: SUCCESS.
+
+These are contract/API unit tests only. No ML training, tuning, backtest, live data intake, MT5 connection, or broker execution was run. PR #152 remains a draft stacked on #151 and #150.
+
+
+## 20. Durable learning observation store — 2026-12-04
+
+PR [#153 — Append-only Learning Observation Store V1](https://github.com/refaey11/AI-Trading-Assistant-Workspace/pull/153) adds:
+- SQLite-backed durable observation storage.
+- Append-only SQL triggers prevent UPDATE and DELETE.
+- Idempotent append keyed by `decision_id`; exact retries are safe, conflicting duplicate payloads are rejected.
+- Canonical JSON payload SHA-256 stored with each observation.
+- Retrieval by decision ID and record counts by dataset-use class.
+
+**Verification:**
+- [47226977477](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226977477) — `contract-tests`: SUCCESS.
+- [47226977382](https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/47226977382) — `api-tests`: SUCCESS.
+
+These are unit tests for contracts/API/store only. This store is not deployed or connected to MT5 yet; no model training, backtest, or broker execution was performed.
+
+**Dependency chain:** #150 contracts → #151 read-only health API → #152 learning governance → #153 append-only observation store. All remain draft/unmerged.
