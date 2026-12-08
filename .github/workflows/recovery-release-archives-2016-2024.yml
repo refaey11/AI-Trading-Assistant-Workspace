@@ -24,6 +24,8 @@ jobs:
           set -euo pipefail
           mkdir -p recovery-input recovery-output
           cat > recovery-input/SHA256SUMS <<'EOF'
+          c11b31e5cb01856a4cc758630c3a766239e9deb6badc99c1efa40279ae245e1d  USDCAD_M1_MASTER_2016_2024_V1.zip
+          dd05dd0ea94bdef7f8efe77856a7a053037b397fbf3b5e3384a10514cb337618  XAUUSD_M1_MASTER_2016_2022_V1.zip
           77dfc47d235d569876b97ff8980bab715a09d1ca5fc50909c37001a11a48f729  MULTI_TF_MARKET_DATA_V1.zip
           5d655c82f6acc40f586784890a4159b3ca9ccbbc828298c4f41b6fdd83253a67  EURUSD_MARKET_STRUCTURE_ALL_TF_V1.zip
           91117804bcffb66da9e8cae61b92b0a86c18b19c7007178b9d04f9bc8aaee275  GBPUSD_MARKET_STRUCTURE_ALL_TF_V1.zip
@@ -153,6 +155,61 @@ jobs:
               raise SystemExit(f"Expected both metadata files; found: {sorted(found)}")
           print("Extracted README.json and MANIFEST.csv only; no market-data CSV was opened.")
           PY
+
+      - name: Extract documentation only from date-bounded M1 master archives
+        shell: bash
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          source = Path("recovery-input")
+          output = Path("recovery-output/M1_MASTER_METADATA")
+          allow = {
+              "README", "README.md", "README.txt", "README.json",
+              "MANIFEST.csv", "MANIFEST.json", "VALIDATION_SUMMARY.md",
+              "VALIDATION_SUMMARY.txt", "VALIDATION_SUMMARY.json"
+          }
+          output.mkdir(parents=True, exist_ok=True)
+          for archive_name in (
+              "USDCAD_M1_MASTER_2016_2024_V1.zip",
+              "XAUUSD_M1_MASTER_2016_2022_V1.zip"
+          ):
+              archive = source / archive_name
+              target_dir = output / archive.stem
+              target_dir.mkdir(parents=True, exist_ok=True)
+              with zipfile.ZipFile(archive) as zf:
+                  for info in zf.infolist():
+                      if info.is_dir() or Path(info.filename).name.upper() not in {x.upper() for x in allow}:
+                          continue
+                      if info.file_size > 1024 * 1024:
+                          raise SystemExit(f"Metadata file exceeds 1 MiB: {archive_name}:{info.filename}")
+                      (target_dir / Path(info.filename).name).write_bytes(zf.read(info))
+          print("Only README/manifest/validation metadata extracted from date-bounded master archives.")
+          PY
+
+      - name: Upload M1 master archive metadata only
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-master-archive-metadata-only-v1
+          path: recovery-output/M1_MASTER_METADATA/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload annual USDCAD M1 members if present
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-USDCAD-M1-2016-2024-v1
+          path: recovery-output/USDCAD_M1_MASTER_2016_2024_V1/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload annual XAUUSD M1 members if present
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-XAUUSD-M1-2016-2022-v1
+          path: recovery-output/XAUUSD_M1_MASTER_2016_2022_V1/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload multi-timeframe archive metadata only
         uses: actions/upload-artifact@v4
