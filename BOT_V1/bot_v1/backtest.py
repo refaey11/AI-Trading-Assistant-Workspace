@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import numpy as np
 import pandas as pd
 
 from .strategy import Candidate, generate_candidate
@@ -35,7 +36,7 @@ def _validated_frame(frame: pd.DataFrame) -> pd.DataFrame:
     if data[numeric].isna().any().any():
         raise ValueError("NON_NUMERIC_OR_NULL_OHLC")
     values = data[numeric].to_numpy(dtype=float)
-    if not __import__("numpy").isfinite(values).all():
+    if not np.isfinite(values).all():
         raise ValueError("NON_FINITE_OHLC")
     if (data["high"] < data[["open", "close", "low"]].max(axis=1)).any():
         raise ValueError("INVALID_OHLC_HIGH")
@@ -48,7 +49,7 @@ def _validated_frame(frame: pd.DataFrame) -> pd.DataFrame:
             data["round_trip_cost_price"], errors="coerce"
         )
         costs = data["round_trip_cost_price"].to_numpy(dtype=float)
-        if not __import__("numpy").isfinite(costs).all() or (costs < 0).any():
+        if not np.isfinite(costs).all() or (costs < 0).any():
             raise ValueError("INVALID_PER_BAR_ROUND_TRIP_COST")
     data = data.sort_values("timestamp").reset_index(drop=True)
     if data["timestamp"].duplicated().any() or not data["timestamp"].is_monotonic_increasing:
