@@ -51,9 +51,11 @@ def _validated_frame(frame: pd.DataFrame) -> pd.DataFrame:
         costs = data["round_trip_cost_price"].to_numpy(dtype=float)
         if not np.isfinite(costs).all() or (costs < 0).any():
             raise ValueError("INVALID_PER_BAR_ROUND_TRIP_COST")
-    data = data.sort_values("timestamp").reset_index(drop=True)
-    if data["timestamp"].duplicated().any() or not data["timestamp"].is_monotonic_increasing:
-        raise ValueError("INVALID_TIMESTAMP_SEQUENCE")
+    if data["timestamp"].duplicated().any():
+        raise ValueError("DUPLICATE_BACKTEST_TIMESTAMPS")
+    if not data["timestamp"].is_monotonic_increasing:
+        raise ValueError("NON_MONOTONIC_BACKTEST_TIMESTAMPS")
+    data = data.reset_index(drop=True)
     return data
 
 
