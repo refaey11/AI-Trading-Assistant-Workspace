@@ -82,6 +82,26 @@ Raw-file QA (2,474,426 rows; 8 columns):
 - 2,792 M5 buckets contain fewer than five M1 rows; incomplete groups are preserved.
 - The source column identifies `HistData_2016_2022`. This establishes timestamp/bar-index parity only, not proof that HistData was the original feature producer's authoritative source. No XAUUSD M1 master is available here for 2023–2024.
 
+## Annual HistData candidates — 2020–2024 compatibility result
+
+The release also contains year-bounded HistData M1 archives for most 2020–2024 symbol/year combinations (GBPUSD 2020 is absent). They were recovered separately as alternative-source candidates, not treated as TitanFX or original producer data. All 2020–2024 candidate files have zero volume. Duplicate timestamp groups are present in most files (usually 60 keys/year; USDCAD 2023 has 59); duplicate OHLC records are identical.
+
+M1-to-M5 timestamp comparison against the recovered Structure outputs:
+
+| Symbol | 2020 | 2021 | 2022 | 2023 | 2024 |
+|---|---|---|---|---|---|
+| EURUSD | mismatch | mismatch | mismatch | mismatch | mismatch |
+| GBPUSD | no archive | mismatch | mismatch | mismatch | mismatch |
+| USDCAD | exact | exact | exact | exact | exact |
+| USDJPY | mismatch | mismatch | mismatch | mismatch | mismatch |
+| XAUUSD | exact | exact | exact | exact | exact |
+
+For USDCAD, the 2020–2024 HistData candidate M1 timestamps and OHLC values match the date-bounded USDCAD M1 master exactly after removing identical duplicate timestamps (5/5 years). For XAUUSD, the same exact M1 master parity holds for 2020–2022 (3/3 years); XAUUSD 2023–2024 candidates match Structure M5 timestamps but have no corresponding date-bounded M1 master in this Release.
+
+For EURUSD, GBPUSD and USDJPY, the 2020–2024 HistData candidates do not match the recovered Structure M5 timestamp sets. This is consistent with their mixed-master README metadata describing TitanFX as the 2020–2026 source. These HistData candidates must not be substituted for the TitanFX-based data/features. GBPUSD 2020 remains a raw-data gap.
+
+This confirms that the HistData source is a valid historical lineage candidate for USDCAD/XAUUSD but is not compatible with the current Structure time index for EURUSD/GBPUSD/USDJPY in 2020–2024. No volume confirmation is possible from these candidates.
+
 ## Mixed 2016–2026 M1 master archives — metadata only
 
 The EURUSD, GBPUSD and USDJPY M1 master ZIPs each contain one large raw CSV named for the full 2016–2026 span plus README/validation metadata. The fail-closed selector found no separately named annual raw CSV members, so all three mixed-span master CSVs remain unopened. Their README files describe legacy 2016–2019 historical data (volume unavailable/zero) merged with TitanFX M1 for 2020–2026 (non-zero tick volume), with exact overlaps deduplicated in favor of TitanFX. Timezone normalization is not documented/complete.
