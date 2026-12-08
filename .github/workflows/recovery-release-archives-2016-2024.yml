@@ -51,7 +51,7 @@ jobs:
           output = Path("recovery-output")
           output.mkdir(exist_ok=True)
           allowed = set(range(2016, 2025))
-                    year_re = re.compile(r"(?<!\d)(20\d{2})(?!\d)")
+          year_re = re.compile(r"(?<!\d)(20\d{2})(?!\d)")
           manifest = {
               "policy": "Only CSV members whose full archive path explicitly identifies exactly one year from 2016 through 2024 are opened and extracted. Members with 2025+, ambiguous years, or no explicit year are never opened.",
               "allowed_years": sorted(allowed),
