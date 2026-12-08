@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import pandas as pd
 
 from .strategy import Candidate, generate_candidate
@@ -9,11 +10,50 @@ from .risk_adapter import evaluate_candidate
 
 @dataclass(frozen=True)
 class BacktestConfig:
-    # All costs are expressed in the traded instrument's price units.
-    # Convert broker spread/commission/slippage into price units before use.
+    # Static fallback cost in instrument price units, round trip.
+    # If the input frame contains round_trip_cost_price, its per-entry-bar
+    # value overrides this fallback. Never infer broker costs from MT5 spread.
     round_trip_cost_price: float
     initial_equity: float = 10_000.0
     max_bars: int | None = None
+
+
+def _validated_frame(frame: pd.DataFrame) -> pd.DataFrame:
+    required = {"timestamp", "open", "high", "low", "close"}
+    if not required.issubset(frame.columns):
+        raise ValueError(f"MISSING_COLUMNS:{sorted(required - set(frame.columns))}")
+    data = frame.copy()
+    data["timestamp"] = pd.to_datetime(data["timestamp"], utc=True, errors="coerce")
+    if data["timestamp"].isna().any():
+        raise ValueError("INVALID_BACKTEST_TIMESTAMPS")
+    years = data["timestamp"].dt.year
+    if ((years < 2016) | (years > 2024)).any():
+        raise ValueError("BACKTEST_DATA_OUTSIDE_GOVERNED_2016_2024_WINDOW;_2025_LOCKED")
+    numeric = ["open", "high", "low", "close"]
+    for col in numeric:
+        data[col] = pd.to_numeric(data[col], errors="coerce")
+    if data[numeric].isna().any().any():
+        raise ValueError("NON_NUMERIC_OR_NULL_OHLC")
+    values = data[numeric].to_numpy(dtype=float)
+    if not __import__("numpy").isfinite(values).all():
+        raise ValueError("NON_FINITE_OHLC")
+    if (data["high"] < data[["open", "close", "low"]].max(axis=1)).any():
+        raise ValueError("INVALID_OHLC_HIGH")
+    if (data["low"] > data[["open", "close", "high"]].min(axis=1)).any():
+        raise ValueError("INVALID_OHLC_LOW")
+    if (data[["open", "high", "low", "close"]] <= 0).any().any():
+        raise ValueError("NON_POSITIVE_OHLC")
+    if "round_trip_cost_price" in data.columns:
+        data["round_trip_cost_price"] = pd.to_numeric(
+            data["round_trip_cost_price"], errors="coerce"
+        )
+        costs = data["round_trip_cost_price"].to_numpy(dtype=float)
+        if not __import__("numpy").isfinite(costs).all() or (costs < 0).any():
+            raise ValueError("INVALID_PER_BAR_ROUND_TRIP_COST")
+    data = data.sort_values("timestamp").reset_index(drop=True)
+    if data["timestamp"].duplicated().any() or not data["timestamp"].is_monotonic_increasing:
+        raise ValueError("INVALID_TIMESTAMP_SEQUENCE")
+    return data
 
 
 def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: BacktestConfig) -> dict:
@@ -21,27 +61,20 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
 
     Signal is known only after bar i closes; entry is at bar i+1 open.
     If stop and target are both touched within one bar, stop wins (conservative).
-    No leverage/lot conversion is inferred: output is normalized R and equity units.
+    Per-bar round_trip_cost_price, when supplied, is a complete round-trip
+    price-unit cost for the entry bar; otherwise the configured static fallback
+    is used. No broker cost conversion is inferred here.
     """
-    if config.round_trip_cost_price < 0:
-        raise ValueError("NEGATIVE_COST_NOT_ALLOWED")
-    if config.initial_equity <= 0:
+    if not math.isfinite(config.round_trip_cost_price) or config.round_trip_cost_price < 0:
+        raise ValueError("INVALID_STATIC_ROUND_TRIP_COST")
+    if not math.isfinite(config.initial_equity) or config.initial_equity <= 0:
         raise ValueError("INVALID_BACKTEST_RISK_CONFIGURATION")
-    required = {"timestamp", "open", "high", "low", "close"}
-    if not required.issubset(frame.columns):
-        raise ValueError(f"MISSING_COLUMNS:{sorted(required - set(frame.columns))}")
-    years = pd.to_datetime(frame["timestamp"], utc=True, errors="coerce").dt.year
-    if years.isna().any():
-        raise ValueError("INVALID_BACKTEST_TIMESTAMPS")
-    if ((years < 2016) | (years > 2024)).any():
-        raise ValueError("BACKTEST_DATA_OUTSIDE_GOVERNED_2016_2024_WINDOW;_2025_LOCKED")
-    data = frame.copy()
-    data["timestamp"] = pd.to_datetime(data["timestamp"], utc=True, errors="coerce")
-    if data["timestamp"].isna().any():
-        raise ValueError("INVALID_BACKTEST_TIMESTAMPS")
-    data = data.sort_values("timestamp").reset_index(drop=True)
-    if data["timestamp"].duplicated().any() or not data["timestamp"].is_monotonic_increasing:
-        raise ValueError("INVALID_TIMESTAMP_SEQUENCE")
+    if config.max_bars is not None and (
+        isinstance(config.max_bars, bool) or not isinstance(config.max_bars, int) or config.max_bars <= 0
+    ):
+        raise ValueError("MAX_BARS_MUST_BE_POSITIVE_INTEGER")
+
+    data = _validated_frame(frame)
     if len(data) < 222:
         return {"status": "INSUFFICIENT_HISTORY", "trades": [], "trade_count": 0}
 
@@ -111,8 +144,13 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
             exit_price = float(data.iloc[end]["close"])
             exit_reason = "END_OF_TEST_MARK_TO_MARKET"
         gross_price = (exit_price - entry) if side == "BUY" else (entry - exit_price)
+        cost_price = (
+            float(data.iloc[entry_bar]["round_trip_cost_price"])
+            if "round_trip_cost_price" in data.columns
+            else config.round_trip_cost_price
+        )
         gross_r = gross_price / risk_distance
-        cost_r = config.round_trip_cost_price / risk_distance
+        cost_r = cost_price / risk_distance
         net_r = gross_r - cost_r
         risk_cash = equity * risk["risk_percent"]
         pnl = risk_cash * net_r
@@ -128,6 +166,7 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
             "exit": exit_price,
             "exit_reason": exit_reason,
             "gross_r": gross_r,
+            "cost_price": cost_price,
             "cost_r": cost_r,
             "net_r": net_r,
             "risk_percent": risk["risk_percent"],
@@ -158,7 +197,8 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
         "final_equity": equity,
         "return_pct": (equity / config.initial_equity - 1.0) * 100.0,
         "max_drawdown_pct": max_dd * 100.0,
-        "round_trip_cost_price": config.round_trip_cost_price,
+        "round_trip_cost_price_fallback": config.round_trip_cost_price,
+        "cost_source": "PER_ENTRY_BAR_COLUMN" if "round_trip_cost_price" in data.columns else "STATIC_CONFIG_FALLBACK",
         "cost_units": "instrument_price_units",
         "trades": trades,
         "execution_enabled": False,
