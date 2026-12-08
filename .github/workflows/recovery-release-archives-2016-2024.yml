@@ -3,7 +3,7 @@ name: Safe GitHub Release Archive Recovery (2016-2024)
 on:
   push:
     branches:
-      - recovery/github-release-archive-restore-2016-2024-v1
+      - recovery/github-release-archives-only-2016-2024-v1
     paths:
       - .github/workflows/recovery-release-archives-2016-2024.yml
 
