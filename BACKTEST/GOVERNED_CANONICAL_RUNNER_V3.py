@@ -19,7 +19,11 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
-from market_pipeline.knowledge_alignment_gate_v1 import derive_knowledge_alignment, trade_permission_gate
+from market_pipeline.knowledge_alignment_gate_v1 import (
+    derive_knowledge_alignment_from_nison_evidence,
+    summarize_nison_evidence,
+    trade_permission_gate,
+)
 BRAIN = ROOT / "RECOVERED_SOURCES/DECISION_BRAIN_V1/decision_brain.py"
 HANDOFF = ROOT / "compatibility/knowledge_decision_handoff.py"
 RISK = ROOT / "RUNTIME/RISK_ENGINE_INTEGRATION_V1/risk_engine_integration_v1.py"
@@ -36,7 +40,7 @@ def load_module(path: Path, name: str):
     return mod
 
 
-def read_csv(path: Path, required: set[str], chunksize: int | None = None) -> pd.DataFrame:
+def read_csv(path: Path, required: set[str], chunksize: int | None = None, deduplicate_timestamp: bool = True) -> pd.DataFrame:
     if chunksize:
         parts = []
         for part in pd.read_csv(path, chunksize=chunksize, low_memory=False):
@@ -53,7 +57,10 @@ def read_csv(path: Path, required: set[str], chunksize: int | None = None) -> pd
     df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce", format="mixed")
     if df["timestamp"].isna().any():
         raise ValueError(f"{path}: invalid timestamp")
-    return df.sort_values("timestamp").drop_duplicates("timestamp", keep="last").reset_index(drop=True)
+    df = df.sort_values("timestamp")
+    if deduplicate_timestamp:
+        df = df.drop_duplicates("timestamp", keep="last")
+    return df.reset_index(drop=True)
 
 
 def asof_join(left: pd.DataFrame, right: pd.DataFrame, suffix: str) -> pd.DataFrame:
@@ -118,8 +125,8 @@ def run(args) -> dict[str, Any]:
 
     market = read_csv(args.market, {"timestamp"})
     mtf = read_csv(args.mtf, {"timestamp"})
-    murphy = read_csv(args.murphy, {"timestamp", "status", "direction", "source_rule_id"})
-    nison = read_csv(args.nison, {"timestamp", "status", "direction", "rule_id"}, chunksize=400000)
+    murphy = read_csv(args.murphy, {"timestamp", "status", "direction", "source_rule_id"}, deduplicate_timestamp=False)
+    nison = read_csv(args.nison, {"timestamp", "status", "direction", "rule_id"}, chunksize=400000, deduplicate_timestamp=False)
     hc = read_csv(args.historical_context, {"timestamp", "context_signature"})
     ho = read_csv(args.historical_outcome, {"timestamp", "context_signature"})
 
@@ -136,12 +143,25 @@ def run(args) -> dict[str, Any]:
         raise ValueError(json.dumps({"unknown_murphy": unknown_m, "unknown_nison": unknown_n, "blocked_murphy": blocked_m}))
 
     m = aggregate_rule_frame(murphy, "source_rule_id")
-    n = aggregate_rule_frame(nison, "rule_id")
+    nison_rows = []
+    for ts, group in nison.groupby("timestamp", sort=True):
+        summary = summarize_nison_evidence(group.to_dict(orient="records"))
+        nison_rows.append({
+            "timestamp": ts,
+            "nison_pass_directions": "|".join(summary["pass_directions"]),
+            "nison_fail_directions": "|".join(summary["fail_directions"]),
+            "nison_not_evaluable_count": summary["not_evaluable_count"],
+            "nison_unknown_direction_count": summary["unknown_direction_count"],
+            "nison_rule_ids": "|".join(summary["rule_ids"]),
+            "nison_rule_count": summary["rule_count"],
+            "nison_record_count": summary["record_count"],
+        })
+    n = pd.DataFrame(nison_rows)
     joined = bars[["timestamp", "open", "high", "low", "close"]].copy()
     joined = asof_join(joined, market, "_market")
     joined = asof_join(joined, mtf, "_mtf")
     joined = asof_join(joined, m.rename(columns={"direction": "murphy_direction", "rule_ids": "murphy_rule_ids", "rule_count": "murphy_rule_count"}), "_murphy")
-    joined = asof_join(joined, n.rename(columns={"direction": "nison_confirmation", "rule_ids": "nison_rule_ids", "rule_count": "nison_rule_count"}), "_nison")
+    joined = asof_join(joined, n, "_nison")
     joined = asof_join(joined, hc[["timestamp", "context_signature"]].rename(columns={"context_signature": "historical_context_signature"}), "_hc")
     joined = asof_join(joined, ho[["timestamp", "context_signature"]].rename(columns={"context_signature": "historical_outcome_signature"}), "_ho")
 
@@ -156,8 +176,11 @@ def run(args) -> dict[str, Any]:
     for _, row in joined.iterrows():
         ts = row.timestamp
         murphy_dir = row.get("murphy_direction")
-        nison_dir = row.get("nison_confirmation")
-        alignment = derive_knowledge_alignment(murphy_dir, nison_dir)
+        nison_pass_directions = row.get("nison_pass_directions")
+        nison_fail_directions = row.get("nison_fail_directions")
+        alignment = derive_knowledge_alignment_from_nison_evidence(
+            murphy_dir, nison_pass_directions, nison_fail_directions
+        )
         nison_contradiction = alignment == "NISON_CONTRADICTION"
         evidence_bundle = {
             "h1": {"status": "CONNECTED", "timestamp": ts.isoformat()},
@@ -165,7 +188,7 @@ def run(args) -> dict[str, Any]:
             "market_structure": {"status": "CONNECTED_OR_UNRESOLVED", "direction": None},
             "dynamic_mtf": {"status": "CONNECTED"},
             "murphy": {"status": "CONNECTED", "direction": murphy_dir, "rule_ids": row.get("murphy_rule_ids")},
-            "nison": {"status": "CONNECTED", "confirmation": nison_dir, "contradiction": nison_contradiction, "direction_generated": False},
+            "nison": {"status": "CONNECTED" if pd.notna(row.get("nison_record_count")) else "NOT_EVALUABLE", "pass_directions": nison_pass_directions, "fail_directions": nison_fail_directions, "not_evaluable_count": row.get("nison_not_evaluable_count"), "contradiction": nison_contradiction, "direction_generated": False},
             "historical_context": {"status": "CONNECTED" if pd.notna(row.get("historical_context_signature")) else "NOT_EVALUABLE", "context_signature": row.get("historical_context_signature")},
             "historical_outcome": {"status": "CONNECTED" if pd.notna(row.get("historical_outcome_signature")) else "NOT_EVALUABLE", "context_signature": row.get("historical_outcome_signature")},
             "similarity": sim_meta,
@@ -213,7 +236,9 @@ def run(args) -> dict[str, Any]:
         events.append({
             "timestamp": ts,
             "murphy_direction": murphy_dir,
-            "nison_confirmation": nison_dir,
+            "nison_pass_directions": nison_pass_directions,
+            "nison_fail_directions": nison_fail_directions,
+            "nison_record_count": row.get("nison_record_count"),
             "nison_contradiction": nison_contradiction,
             "historical_context_asof": pd.notna(row.get("historical_context_signature")),
             "historical_outcome_asof": pd.notna(row.get("historical_outcome_signature")),
