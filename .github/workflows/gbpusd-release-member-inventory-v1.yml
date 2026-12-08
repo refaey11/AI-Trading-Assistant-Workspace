@@ -61,7 +61,7 @@ jobs:
                       name = info.filename
                       years = sorted(set(re.findall(r'(?<!\\d)(?:201[6-9]|202[0-4])(?!\\d)', name)))
                       has_2025_plus = bool(re.search(r'(?<!\\d)202[5-9](?!\\d)|(?<!\\d)20[3-9]\\d(?!\\d)', name))
-                      unsafe = name.startswith('/') or '..' in Path(name).parts or '\\\\' in name
+                      unsafe = name.startswith('/') or '..' in Path(name).parts or '\\' in name
                       rows.append({
                           "member": name,
                           "uncompressed_size": info.file_size,
