@@ -54,6 +54,14 @@ The recovery workflow verified the ten source ZIPs against their GitHub Release 
 - USDJPY MTF Alignment: `dbd0e380ad428e64a190019e8aceea0c69877ac730a42d10f09f4dacf02639ca`
 - XAUUSD MTF Alignment: `c1318ee23b46b8de7304b9c9d3eb73648a5bcbb1705580d787505c81614d624c`
 
+## Separate MULTI_TF_MARKET_DATA archive — metadata-only result
+
+The Release asset `MULTI_TF_MARKET_DATA_V1.zip` was SHA256-verified (`77dfc47d235d569876b97ff8980bab715a09d1ca5fc50909c37001a11a48f729`). Its ZIP inventory contains 30 market-data CSV members with names such as `<SYMBOL>_<TIMEFRAME>.csv`, with no explicit year in their paths. All 30 raw CSV members were skipped and never opened.
+
+Only two small metadata files were extracted: `README.json` and `MANIFEST.csv`. The README says version V1, assets=[USDCAD], timeframes=[M30,H1,H4,D1], OHLC aggregation first/max/min/last, volume=sum, no synthetic M1 bars, and source timestamps retained without timezone conversion. The manifest, however, lists five symbols (EURUSD, GBPUSD, USDCAD, USDJPY, XAUUSD) and six timeframes (M5/M15/M30/H1/H4/D1). This README/manifest scope mismatch is unresolved. Neither file provides a year-by-year coverage boundary.
+
+The manifest's total row counts also exceed the known 2016–2024 GBPUSD MTF row counts in the earlier reconciliation (e.g. GBPUSD M5 782,976 vs 671,601), so the archive cannot be assumed to be development-only. It remains quarantined: no market CSV was opened, and no volume or OHLC values from it were used. Its volume-availability counts are metadata only and are not proof of a clean 2016–2024 volume source.
+
 ## Remaining blockers
 
 1. Original producer implementation/formulas for `trend_regime`, `mtf_trend_score`, and the full Market Structure feature set have not been recovered. Existing feature outputs are preserved as evidence; formulas must not be inferred or silently rebuilt.
