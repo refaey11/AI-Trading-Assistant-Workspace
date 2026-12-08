@@ -8,6 +8,9 @@ on:
       - ".github/workflows/development-decision-brain-backtest-2016-2024.yml"
       - ".github/workflows/workflow-oos-cli-compatibility-gates.yml"
       - "BACKTEST/DEV_BACKTEST_RUNNER_V1.py"
+      - "BACKTEST/GOVERNED_CANONICAL_RUNNER_V3.py"
+      - "BACKTEST/CIRCLECI_RUN_GOVERNED_BACKTEST.py"
+      - "BACKTEST/CIRCLECI_ACQUIRE_GOVERNED_SOURCES.py"
       - "tests/compatibility/test_development_workflow_oos_cli_contract_v1.py"
       - "PROJECT_INDEX/DEVELOPMENT_BACKTEST_COMPATIBILITY_BLOCKERS_2026-12-08.md"
   workflow_dispatch:
