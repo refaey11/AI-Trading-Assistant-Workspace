@@ -78,7 +78,7 @@ def normalize_mt5_h1(source: Path, output: Path, *, source_symbol: str, canonica
         writer.writerows(rows)
     expected = set(range(2016, 2025))
     manifest = {'adapter': 'EXNESS_MT5_H1_NORMALIZER_V1', 'source_file': source.name, 'source_sha256': digest,
-        'source_symbol': source_symbol, 'canonical_symbol': canonical_symbol, 'time_interpretation': 'UTC',
+        'source_symbol': source_symbol, 'canonical_symbol': canonical_symbol, 'time_interpretation': 'UTC',\n        'window': '2016-2024', 'normalized_output_sha256': hashlib.sha256(output.read_bytes()).hexdigest(),
         'source_timestamp_timezone_metadata': 'NAIVE; UTC IS AN EXPLICIT ADAPTER ASSUMPTION',
         'rows': len(rows), 'first_timestamp': rows[0]['timestamp'], 'last_timestamp': rows[-1]['timestamp'],
         'years_present': sorted(years), 'missing_years': sorted(expected - years),
