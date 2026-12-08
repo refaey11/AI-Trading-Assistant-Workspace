@@ -24,6 +24,26 @@ jobs:
           set -euo pipefail
           mkdir -p recovery-input recovery-output
           cat > recovery-input/SHA256SUMS <<'EOF'
+          2f7746fa1db9ad5d0e4f41a308d39b55ca1b98cb0bd6fabe99eb9c02b1dcfaf3  HISTDATA_COM_MT_EURUSD_M12016.zip
+          d73324582db3239c54e942e0797979900815f2f77c1ddca03fdca5be72c059dd  HISTDATA_COM_MT_EURUSD_M12017.zip
+          5a4a822a9b6df1658b721524ed7b22a8fd4d2726d2baa066876eb9194fb2fe3c  HISTDATA_COM_MT_EURUSD_M12018.zip
+          879429a0fd3009f914239addd1468dad1648a5c9bac2d8990aaf76ed215d3669  HISTDATA_COM_MT_EURUSD_M12019.zip
+          f9cc08e01cb7d4bc65fbcb8783b6bca6b57d7ab5891c4b2899c39514a82cd326  HISTDATA_COM_MT_GBPUSD_M12016.zip
+          39758f62fdd7c9760950541fa119c0bac2f0a0c3eb1645b9e71ac1034844aabe  HISTDATA_COM_MT_GBPUSD_M12017.zip
+          a1c66aca1aeec78e60c9aba633953f28c268b209015e786d7bef705ab59d03a1  HISTDATA_COM_MT_GBPUSD_M12018.zip
+          1f0b275f21fba5cdc230a6a436aceaf039b11139b16e22814ad2b18dfc2c3bda  HISTDATA_COM_MT_GBPUSD_M12019.zip
+          9478674429efbf7e95a37c47ad9773afca85b45768914b0ad7ac4b424d7a5b54  HISTDATA_COM_MT_USDCAD_M12016.zip
+          212940e4c580eb25ca5bf8766ab0ae0ea38bfc3a9c7fb05e7c56104745bbff22  HISTDATA_COM_ASCII_USDCAD_M12017.zip
+          b47516d47e070ddcab7d3f4c59dad7105135f7dd0562cfe1e25a3d051ff31fea  HISTDATA_COM_MT_USDCAD_M12018.zip
+          cf718d3bf25529edcc133cf9b7366bc4c8c29a755add542f3fccf2366cc01eb3  HISTDATA_COM_MT_USDCAD_M12019.zip
+          11706684d9f7ffdfb7bcd92bb4303f7e8ff5b7711bda75f6dcc875fd2235479c  HISTDATA_COM_ASCII_USDJPY_M12016.zip
+          8d7570278858430384738d769fa8b3b8ee0004b0efa7a3a200a601b351e769d2  HISTDATA_COM_MT_USDJPY_M12017.zip
+          58bf00c27ecb94df8379f11336c4fbd87219af326174858f015402312730b165  HISTDATA_COM_MT_USDJPY_M12018.zip
+          6d2cf17e78efdbf98c85bb54041b0f4a30ec52552878f958b10c9370953dd0b0  HISTDATA_COM_MT_USDJPY_M12019.zip
+          5c1ad4ad37616327b33ec5020692c3f96e915394e09860b9680c52147961b48e  HISTDATA_COM_MT_XAUUSD_M12016.zip
+          9456749c706c99f79adb7a3854f8a8e4d38cae7553508a97de8a2ee3e0f81f80  HISTDATA_COM_MT_XAUUSD_M12017.zip
+          5f5a3668542bef026461f9c2210f2dc3ae51c42314202588c6604de491443173  HISTDATA_COM_MT_XAUUSD_M12018.zip
+          38bb34588741ea93a10c9c7144a424c3a4a3c30dd9cc11ad69115654607eb7e1  HISTDATA_COM_MT_XAUUSD_M12019.zip
           252f5dfbdbabf6e211f16a3d4dc49035f958d1c6c6c06d8a68fa4718cd108a3c  EURUSD_M1_MASTER_2016_2026_V1.zip
           edb39db9c91dcfd2f3b5b11fa25734810d50cf501be37555d5ec9951715d8202  GBPUSD_M1_MASTER_2016_2026_V1.zip
           8af3ad145a1502a80a0ecf0fc678bd06199fdd41e5f40280868cff7251d1f650  USDJPY_M1_MASTER_2016_2026_V1.zip
@@ -132,6 +152,51 @@ jobs:
           }, indent=2))
           if total == 0:
               raise SystemExit("No explicitly annual 2016-2024 CSV members were found; nothing was restored.")
+          PY
+
+      - name: Extract exact-year HistData M1 candidates (2016-2019 only)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, re, zipfile
+          from pathlib import Path, PurePosixPath
+
+          source = Path("recovery-input")
+          output = Path("recovery-output")
+          pattern = re.compile(r"^HISTDATA_COM_(ASCII|MT)_(EURUSD|GBPUSD|USDCAD|USDJPY|XAUUSD)_M1(201[6-9])\\.zip$")
+          manifest = []
+          for archive in sorted(source.glob("HISTDATA_COM_*.zip")):
+              match = pattern.match(archive.name)
+              if not match:
+                  raise SystemExit(f"Unexpected HistData archive outside exact 2016-2019 allowlist: {archive.name}")
+              asset_year = int(match.group(3))
+              target_root = output / archive.stem / f"year={asset_year}"
+              selected = []
+              with zipfile.ZipFile(archive) as zf:
+                  for info in zf.infolist():
+                      if info.is_dir() or not info.filename.lower().endswith(".csv"):
+                          continue
+                      member = PurePosixPath(info.filename)
+                      member_years = {int(y) for y in re.findall(r"20\\d{2}", info.filename)}
+                      if member_years and member_years != {asset_year}:
+                          continue
+                      if member.is_absolute() or ".." in member.parts or "\\\\" in info.filename:
+                          raise SystemExit(f"Unsafe HistData member path: {archive.name}:{info.filename}")
+                      target = target_root / Path(*member.parts)
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with zf.open(info, "r") as src, target.open("wb") as dst:
+                          while True:
+                              chunk = src.read(1024 * 1024)
+                              if not chunk:
+                                  break
+                              dst.write(chunk)
+                      selected.append({"member": info.filename, "asset_year": asset_year, "bytes": info.file_size})
+              if not selected:
+                  raise SystemExit(f"No CSV member selected from annual HistData archive: {archive.name}")
+              manifest.append({"archive": archive.name, "year": asset_year, "selected": selected})
+          out = output / "HISTDATA_M1_CANDIDATE_MANIFEST_2016_2019.json"
+          out.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+          print(json.dumps({"archives": len(manifest), "selected_csv_members": sum(len(x["selected"]) for x in manifest)}, indent=2))
           PY
 
       - name: Extract only multi-timeframe archive documentation
@@ -323,6 +388,74 @@ jobs:
         with:
           name: multi-tf-market-data-metadata-only-v1
           path: recovery-output/MULTI_TF_MARKET_DATA_V1_METADATA/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload EURUSD HistData M1 candidate (2016-2019)
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-EURUSD-M1-2016-2019-candidate-v1
+          path: |
+            recovery-output/HISTDATA_COM_MT_EURUSD_M12016/
+            recovery-output/HISTDATA_COM_MT_EURUSD_M12017/
+            recovery-output/HISTDATA_COM_MT_EURUSD_M12018/
+            recovery-output/HISTDATA_COM_MT_EURUSD_M12019/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload GBPUSD HistData M1 candidate (2016-2019)
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-GBPUSD-M1-2016-2019-candidate-v1
+          path: |
+            recovery-output/HISTDATA_COM_MT_GBPUSD_M12016/
+            recovery-output/HISTDATA_COM_MT_GBPUSD_M12017/
+            recovery-output/HISTDATA_COM_MT_GBPUSD_M12018/
+            recovery-output/HISTDATA_COM_MT_GBPUSD_M12019/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload USDCAD HistData M1 candidate (2016-2019)
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-USDCAD-M1-2016-2019-candidate-v1
+          path: |
+            recovery-output/HISTDATA_COM_MT_USDCAD_M12016/
+            recovery-output/HISTDATA_COM_ASCII_USDCAD_M12017/
+            recovery-output/HISTDATA_COM_MT_USDCAD_M12018/
+            recovery-output/HISTDATA_COM_MT_USDCAD_M12019/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload USDJPY HistData M1 candidate (2016-2019)
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-USDJPY-M1-2016-2019-candidate-v1
+          path: |
+            recovery-output/HISTDATA_COM_ASCII_USDJPY_M12016/
+            recovery-output/HISTDATA_COM_MT_USDJPY_M12017/
+            recovery-output/HISTDATA_COM_MT_USDJPY_M12018/
+            recovery-output/HISTDATA_COM_MT_USDJPY_M12019/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload XAUUSD HistData M1 candidate (2016-2019)
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-XAUUSD-M1-2016-2019-candidate-v1
+          path: |
+            recovery-output/HISTDATA_COM_MT_XAUUSD_M12016/
+            recovery-output/HISTDATA_COM_MT_XAUUSD_M12017/
+            recovery-output/HISTDATA_COM_MT_XAUUSD_M12018/
+            recovery-output/HISTDATA_COM_MT_XAUUSD_M12019/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload HistData M1 candidate manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: histdata-M1-candidate-manifest-2016-2019-v1
+          path: recovery-output/HISTDATA_M1_CANDIDATE_MANIFEST_2016_2019.json
           if-no-files-found: error
           retention-days: 14
 
