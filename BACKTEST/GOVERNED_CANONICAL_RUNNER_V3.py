@@ -10,14 +10,15 @@ All historical joins are point-in-time/as-of. 2025 is excluded at ingestion.
 import argparse
 import importlib.util
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
 BRAIN = ROOT / "RECOVERED_SOURCES/DECISION_BRAIN_V1/decision_brain.py"
 HANDOFF = ROOT / "compatibility/knowledge_decision_handoff.py"
 RISK = ROOT / "RUNTIME/RISK_ENGINE_INTEGRATION_V1/risk_engine_integration_v1.py"
