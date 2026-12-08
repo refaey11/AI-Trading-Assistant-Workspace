@@ -57,45 +57,75 @@ class MT5ReadOnlyFeed:
             "read_only_mode": True,
         }
 
-    def fetch_completed_bars(self, symbol: str, timeframe: str, count: int) -> MarketSnapshot:
-        if not self.connected:
-            raise RuntimeError("MT5_NOT_CONNECTED")
+    def _timeframe_constant(self, timeframe: str):
         if timeframe not in TIMEFRAMES:
             raise ValueError(f"UNSUPPORTED_TIMEFRAME:{timeframe}")
-        if count < 250:
-            raise ValueError("INSUFFICIENT_REQUESTED_HISTORY:minimum_250_bars")
         tf = getattr(self.mt5, TIMEFRAMES[timeframe], None)
         if tf is None:
             raise RuntimeError(f"MT5_TIMEFRAME_CONSTANT_MISSING:{timeframe}")
-        if not self.mt5.symbol_select(symbol, True):
-            raise RuntimeError(f"MT5_SYMBOL_UNAVAILABLE:{symbol}")
-        # start_pos=1 excludes the currently forming candle.
-        raw = self.mt5.copy_rates_from_pos(symbol, tf, 1, count)
-        if raw is None or len(raw) < 250:
-            raise RuntimeError(f"INSUFFICIENT_MT5_BARS:{symbol}:{timeframe}")
+        return tf
+
+    def _snapshot(self, raw: Any, symbol: str, timeframe: str) -> MarketSnapshot:
+        if raw is None or len(raw) < 1:
+            raise RuntimeError(f"NO_MT5_BARS:{symbol}:{timeframe}")
         frame = pd.DataFrame(raw)
         required = {"time", "open", "high", "low", "close", "tick_volume", "spread"}
         missing = required - set(frame.columns)
         if missing:
             raise ValueError(f"MT5_SCHEMA_MISSING:{sorted(missing)}")
         frame["timestamp"] = pd.to_datetime(frame["time"], unit="s", utc=True)
-        frame = frame.rename(columns={"tick_volume": "tick_volume"})
         frame = frame[["timestamp", "open", "high", "low", "close", "tick_volume", "spread"]]
         frame = frame.sort_values("timestamp").reset_index(drop=True)
         if frame["timestamp"].duplicated().any():
             raise ValueError("DUPLICATE_BAR_TIMESTAMPS")
-        if not frame["timestamp"].is_monotonic_increasing:
-            raise ValueError("NON_MONOTONIC_BAR_TIMESTAMPS")
         numeric = ["open", "high", "low", "close", "tick_volume", "spread"]
         for col in numeric:
             frame[col] = pd.to_numeric(frame[col], errors="coerce")
         if frame[numeric].isna().any().any():
             raise ValueError("NON_NUMERIC_OR_NULL_MARKET_DATA")
+        if (frame["spread"] < 0).any() or (frame["tick_volume"] < 0).any():
+            raise ValueError("NEGATIVE_SPREAD_OR_TICK_VOLUME")
         if (frame["high"] < frame[["open", "close", "low"]].max(axis=1)).any():
             raise ValueError("INVALID_OHLC_HIGH")
         if (frame["low"] > frame[["open", "close", "high"]].min(axis=1)).any():
             raise ValueError("INVALID_OHLC_LOW")
         return MarketSnapshot(symbol, timeframe, frame, datetime.now(timezone.utc))
+
+    def fetch_completed_bars(self, symbol: str, timeframe: str, count: int) -> MarketSnapshot:
+        if not self.connected:
+            raise RuntimeError("MT5_NOT_CONNECTED")
+        if count < 250:
+            raise ValueError("INSUFFICIENT_REQUESTED_HISTORY:minimum_250_bars")
+        tf = self._timeframe_constant(timeframe)
+        if not self.mt5.symbol_select(symbol, True):
+            raise RuntimeError(f"MT5_SYMBOL_UNAVAILABLE:{symbol}")
+        # start_pos=1 excludes the currently forming candle.
+        raw = self.mt5.copy_rates_from_pos(symbol, tf, 1, count)
+        if raw is None or len(raw) < 250:
+            raise RuntimeError(f"INSUFFICIENT_MT5_BARS:{symbol}:{timeframe}")
+        return self._snapshot(raw, symbol, timeframe)
+
+    def fetch_historical_bars(self, symbol: str, timeframe: str, start_utc: str, end_utc: str) -> MarketSnapshot:
+        """Fetch only the governed 2016–2024 research window; 2025 is rejected."""
+        if not self.connected:
+            raise RuntimeError("MT5_NOT_CONNECTED")
+        start = datetime.fromisoformat(start_utc.replace("Z", "+00:00"))
+        end = datetime.fromisoformat(end_utc.replace("Z", "+00:00"))
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("HISTORICAL_RANGE_MUST_BE_TIMEZONE_AWARE_UTC")
+        start, end = start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+        allowed_start = datetime(2016, 1, 1, tzinfo=timezone.utc)
+        locked_end = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        if start < allowed_start or end >= locked_end or end <= start:
+            raise ValueError("RESEARCH_RANGE_MUST_BE_WITHIN_2016_2024;_2025_LOCKED")
+        tf = self._timeframe_constant(timeframe)
+        if not self.mt5.symbol_select(symbol, True):
+            raise RuntimeError(f"MT5_SYMBOL_UNAVAILABLE:{symbol}")
+        raw = self.mt5.copy_rates_range(symbol, tf, start, end)
+        snapshot = self._snapshot(raw, symbol, timeframe)
+        if (snapshot.bars["timestamp"].dt.year == 2025).any():
+            raise ValueError("OOS_2025_DATA_DETECTED_AND_REJECTED")
+        return snapshot
 
     def close(self) -> None:
         if self.connected:
