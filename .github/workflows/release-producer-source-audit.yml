@@ -13,7 +13,7 @@ permissions:
 jobs:
   inspect-source-packages:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Download and verify candidate release packages
         shell: bash
@@ -32,6 +32,12 @@ jobs:
           download "AI_Trading_Assistant_REGIME_V2_SCORE.zip" "6d5738883c11cc980c8026db012380c6680d3e76256538a8d03453fa71aed407"
           download "FEATURE_ENGINEERING_V1_HIGHER_TF.zip" "799af13a77fb2234f2a3cee442103a8484f3a7eb925b6a37f28e937e24ef3cce"
           download "FEATURE_ENGINEERING_V2.zip" "c59d7145cf8766389244dc02c19c5d9dcdc429f7f80febe420f35bcfa900650a"
+          download "AI_Trading_Assistant_3_BOOK_INTEGRATION_V1.zip" "31ad1d22a2d9ed3c897fece30da4da5934955114302226b20177cac0a1a45509"
+          download "AI_Trading_Assistant_API_V1.zip" "23e760c87ce850b2c16b3a0148917e58c8c7703575b025f274c32d36b0e352e9"
+          download "AI_Trading_Assistant_CORE_V1.zip" "e673c3014d1012509342e4fcae6e8da971bcee6754ca913e39caccf156e300e5"
+          download "AI_Trading_Assistant_FULL_PROJECT_V1.zip" "f3f2b2452970a9a2afc13943a70f6c319bb0d14dc5cbd37a24d1cb184556ae26"
+          download "AI_Trading_Assistant_N8N_INTEGRATION_V1.zip" "2503909075f478eb7debcadb5a6c0cc471e46b7ec110fb59836649177110a2df"
+          download "AI_Trading_Assistant_PC_READY_V1.zip" "89e24342a9e50c48a68f1569dec2fda7c1af1ea7fde0bfd57c9748ba493f3096"
 
       - name: Inventory packages and extract source/documentation only
         shell: bash
