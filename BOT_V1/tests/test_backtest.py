@@ -39,3 +39,14 @@ def test_backtest_never_enables_execution():
     })
     result = run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002))
     assert result["execution_enabled"] is False
+
+def test_backtest_rejects_2025_even_when_called_as_library():
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2025-01-01", periods=230, freq="h", tz="UTC"),
+        "open": [1.0] * 230,
+        "high": [1.01] * 230,
+        "low": [0.99] * 230,
+        "close": [1.0] * 230,
+    })
+    with pytest.raises(ValueError, match="2025_LOCKED"):
+        run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002))
