@@ -142,6 +142,9 @@ jobs:
                   "member": name,
                   "compressed_size": comp_size,
                   "uncompressed_size": uncomp_size,
+                  "compression_method": values[4],
+                  "crc32": values[7],
+                  "local_header_offset": values[16],
                   "flags": flags,
               })
               cursor = name_start + name_len + extra_len + comment_len
