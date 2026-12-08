@@ -106,3 +106,62 @@ def test_trade_permission_requires_every_gate():
         risk_pass=True, handoff_abstain=True, alignment_state="ALIGNED",
         no_trade_reasons=[],
     )
+
+
+from market_pipeline.knowledge_alignment_gate_v1 import (
+    derive_knowledge_alignment_from_nison_evidence,
+    summarize_nison_evidence,
+)
+
+
+def test_nison_summary_preserves_pass_fail_and_not_evaluable():
+    summary = summarize_nison_evidence([
+        {"status": "PASS", "rule_id": "NISON_0038", "direction": "BUY_CANDIDATE"},
+        {"status": "FAIL", "rule_id": "NISON_0035", "direction": "SELL_CANDIDATE"},
+        {"status": "NOT_EVALUABLE", "rule_id": "NISON_0037", "direction": "UNKNOWN"},
+    ])
+    assert summary["pass_directions"] == ["BULLISH"]
+    assert summary["fail_directions"] == ["BEARISH"]
+    assert summary["not_evaluable_count"] == 1
+    assert summary["rule_count"] == 3
+    assert summary["record_count"] == 3
+
+
+def test_nison_fail_is_not_relabelled_as_opposite_confirmation():
+    summary = summarize_nison_evidence([
+        {"status": "FAIL", "rule_id": "NISON_0035", "direction": "BEARISH"},
+    ])
+    assert summary["pass_directions"] == []
+    assert summary["fail_directions"] == ["BEARISH"]
+    assert derive_knowledge_alignment_from_nison_evidence(
+        "BULLISH", summary["pass_directions"], summary["fail_directions"]
+    ) == "NEEDS_REVIEW"
+
+
+def test_nison_pass_same_direction_aligns_murphy():
+    assert derive_knowledge_alignment_from_nison_evidence("BULLISH", ["BULLISH"], []) == "ALIGNED"
+
+
+def test_nison_fail_against_murphy_is_contradiction():
+    assert derive_knowledge_alignment_from_nison_evidence("BEARISH", [], ["BEARISH"]) == "NISON_CONTRADICTION"
+
+
+def test_nison_pass_opposite_murphy_is_contradiction():
+    assert derive_knowledge_alignment_from_nison_evidence("BULLISH", ["BEARISH"], []) == "NISON_CONTRADICTION"
+
+
+def test_nison_conflicting_pass_directions_fail_closed():
+    assert derive_knowledge_alignment_from_nison_evidence("BULLISH", ["BULLISH", "BEARISH"], []) == "NISON_CONTRADICTION"
+
+
+def test_nison_unknown_status_is_rejected():
+    with pytest.raises(ValueError, match="Unsupported Nison evaluator status"):
+        summarize_nison_evidence([{"status": "PASS_CANDIDATE", "rule_id": "NISON_0038"}])
+
+
+def test_runner_preserves_multiple_rule_rows_per_timestamp():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    assert "deduplicate_timestamp: bool = True" in source
+    assert 'read_csv(args.murphy, {"timestamp", "status", "direction", "source_rule_id"}, deduplicate_timestamp=False)' in source
+    assert 'read_csv(args.nison, {"timestamp", "status", "direction", "rule_id"}, chunksize=400000, deduplicate_timestamp=False)' in source
