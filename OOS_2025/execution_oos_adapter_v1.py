@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 SL_ATR = 0.75
-TP_R = 2.0
+TP_R = 3.0
 
 
 def build_execution_plan(event: Dict[str, Any]) -> Dict[str, Any]:
