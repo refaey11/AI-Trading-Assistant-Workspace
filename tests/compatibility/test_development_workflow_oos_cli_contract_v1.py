@@ -66,7 +66,7 @@ def test_canonical_runner_cli_matches_circleci_wrapper() -> None:
         "--similarity", "--retrieval", "--output-dir",
     }
     options = _runner_cli_options(runner)
-    supplied = set(re.findall(r'"(--[a-z][a-z-]*)"', wrapper))
+    supplied = set(re.findall(r'"(--[a-z0-9][a-z0-9-]*)"', wrapper))
     assert required.issubset(options), f"Canonical runner CLI missing: {sorted(required - options)}"
     assert required.issubset(supplied), f"CircleCI wrapper missing: {sorted(required - supplied)}"
     assert "--context" not in supplied
