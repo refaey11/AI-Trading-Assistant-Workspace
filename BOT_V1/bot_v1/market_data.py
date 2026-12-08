@@ -79,9 +79,12 @@ class MT5ReadOnlyFeed:
         if frame["timestamp"].isna().any():
             raise ValueError("INVALID_MT5_BAR_TIMESTAMPS")
         frame = frame[["timestamp", "open", "high", "low", "close", "tick_volume", "spread"]]
-        frame = frame.sort_values("timestamp").reset_index(drop=True)
+        # Preserve the source order: sorting would conceal a malformed feed.
         if frame["timestamp"].duplicated().any():
             raise ValueError("DUPLICATE_BAR_TIMESTAMPS")
+        if not frame["timestamp"].is_monotonic_increasing:
+            raise ValueError("NON_MONOTONIC_MT5_BAR_TIMESTAMPS")
+        frame = frame.reset_index(drop=True)
         numeric = ["open", "high", "low", "close", "tick_volume", "spread"]
         for col in numeric:
             frame[col] = pd.to_numeric(frame[col], errors="coerce")
