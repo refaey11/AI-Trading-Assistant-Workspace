@@ -234,7 +234,7 @@ jobs:
           output = Path("recovery-output/M1_MASTER_METADATA")
           allow = {
               "README", "README.md", "README.txt", "README.json",
-              "MANIFEST.csv", "MANIFEST.json", "MASTER_SUMMARY.json",
+              "MANIFEST.csv", "MANIFEST.json", "MASTER_SUMMARY.json", "MASTER_VALIDATION_SUMMARY.json",
               "YEAR_VALIDATION.json", "VALIDATION_SUMMARY.md",
               "VALIDATION_SUMMARY.txt", "VALIDATION_SUMMARY.json"
           }
