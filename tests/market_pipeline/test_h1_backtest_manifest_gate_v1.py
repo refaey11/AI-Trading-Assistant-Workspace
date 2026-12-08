@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
+from market_pipeline.knowledge_alignment_gate_v1 import derive_knowledge_alignment, trade_permission_gate
 
 
 def make_source(tmp_path: Path, **overrides):
@@ -61,3 +62,47 @@ def test_canonical_runner_checks_manifest_before_reading_h1():
     source = runner.read_text(encoding="utf-8")
     run_body = source.split("def run(args)", 1)[1]
     assert run_body.index("validate_official_h1_source(args.h1)") < run_body.index('read_csv(args.h1')
+
+
+@pytest.mark.parametrize(
+    ("murphy", "nison", "expected"),
+    [
+        ("BULLISH", "BULLISH", "ALIGNED"),
+        ("BEARISH", "BEARISH", "ALIGNED"),
+        ("BULLISH", "ABSENT", "NEEDS_REVIEW"),
+        ("BULLISH", None, "NEEDS_REVIEW"),
+        ("BULLISH", "BEARISH", "NISON_CONTRADICTION"),
+        ("BEARISH", "BULLISH", "NISON_CONTRADICTION"),
+        ("BULLISH", "CONFLICTED", "NISON_CONTRADICTION"),
+        ("ABSENT", "BULLISH", "NEEDS_REVIEW"),
+    ],
+)
+def test_murphy_nison_alignment_fails_closed(murphy, nison, expected):
+    assert derive_knowledge_alignment(murphy, nison) == expected
+
+
+def test_trade_permission_requires_every_gate():
+    assert trade_permission_gate(
+        risk_pass=True, handoff_abstain=False, alignment_state="ALIGNED",
+        no_trade_reasons=[],
+    )
+    assert not trade_permission_gate(
+        risk_pass=True, handoff_abstain=False, alignment_state="NEEDS_REVIEW",
+        no_trade_reasons=[],
+    )
+    assert not trade_permission_gate(
+        risk_pass=True, handoff_abstain=False, alignment_state="NISON_CONTRADICTION",
+        no_trade_reasons=[],
+    )
+    assert not trade_permission_gate(
+        risk_pass=True, handoff_abstain=False, alignment_state="ALIGNED",
+        no_trade_reasons=["Volume confirmation is unavailable."],
+    )
+    assert not trade_permission_gate(
+        risk_pass=False, handoff_abstain=False, alignment_state="ALIGNED",
+        no_trade_reasons=[],
+    )
+    assert not trade_permission_gate(
+        risk_pass=True, handoff_abstain=True, alignment_state="ALIGNED",
+        no_trade_reasons=[],
+    )
