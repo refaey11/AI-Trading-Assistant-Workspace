@@ -503,7 +503,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: histdata-M1-candidate-manifest-2016-2024-v1
-          path: recovery-output/HISTDATA_M1_CANDIDATE_MANIFEST_2016_2019.json
+          path: recovery-output/HISTDATA_M1_CANDIDATE_MANIFEST_2016_2024.json
           if-no-files-found: error
           retention-days: 14
 
