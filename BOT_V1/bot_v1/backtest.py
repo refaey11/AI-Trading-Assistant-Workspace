@@ -30,6 +30,11 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
     required = {"timestamp", "open", "high", "low", "close"}
     if not required.issubset(frame.columns):
         raise ValueError(f"MISSING_COLUMNS:{sorted(required - set(frame.columns))}")
+    years = pd.to_datetime(frame["timestamp"], utc=True, errors="coerce").dt.year
+    if years.isna().any():
+        raise ValueError("INVALID_BACKTEST_TIMESTAMPS")
+    if ((years < 2016) | (years > 2024)).any():
+        raise ValueError("BACKTEST_DATA_OUTSIDE_GOVERNED_2016_2024_WINDOW;_2025_LOCKED")
     data = frame.sort_values("timestamp").reset_index(drop=True).copy()
     if data["timestamp"].duplicated().any() or not data["timestamp"].is_monotonic_increasing:
         raise ValueError("INVALID_TIMESTAMP_SEQUENCE")
