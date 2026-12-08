@@ -19,6 +19,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
+from market_pipeline.knowledge_alignment_gate_v1 import derive_knowledge_alignment, trade_permission_gate
 BRAIN = ROOT / "RECOVERED_SOURCES/DECISION_BRAIN_V1/decision_brain.py"
 HANDOFF = ROOT / "compatibility/knowledge_decision_handoff.py"
 RISK = ROOT / "RUNTIME/RISK_ENGINE_INTEGRATION_V1/risk_engine_integration_v1.py"
@@ -156,8 +157,8 @@ def run(args) -> dict[str, Any]:
         ts = row.timestamp
         murphy_dir = row.get("murphy_direction")
         nison_dir = row.get("nison_confirmation")
-        nison_contradiction = nison_dir == "CONFLICTED"
-        alignment = "NISON_CONTRADICTION" if nison_contradiction else ("ALIGNED" if murphy_dir in {"BULLISH", "BEARISH"} else "NEEDS_REVIEW")
+        alignment = derive_knowledge_alignment(murphy_dir, nison_dir)
+        nison_contradiction = alignment == "NISON_CONTRADICTION"
         evidence_bundle = {
             "h1": {"status": "CONNECTED", "timestamp": ts.isoformat()},
             "market_state": {"status": "CONNECTED"},
@@ -203,7 +204,12 @@ def run(args) -> dict[str, Any]:
             risk_reason = rr.reason
             risk_size = rr.position_size
 
-        trade_allowed = bool(risk_status == "PASS" and not h["gates"]["abstain"])
+        trade_allowed = trade_permission_gate(
+            risk_pass=risk_status == "PASS",
+            handoff_abstain=h["gates"]["abstain"],
+            alignment_state=alignment,
+            no_trade_reasons=assessment.no_trade_reasons,
+        )
         events.append({
             "timestamp": ts,
             "murphy_direction": murphy_dir,
