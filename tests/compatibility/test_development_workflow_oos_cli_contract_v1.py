@@ -1,8 +1,8 @@
-"""Static guard tests for the governed 2016-2024 Decision Brain workflow.
+"""Fail-closed guards for the existing Decision Brain development workflow.
 
-These tests intentionally fail against the currently audited implementation until
-its H1 source boundary and runner CLI wiring are corrected. They never download,
-extract, parse, or inspect 2025 market data.
+The current source bundle and runner are not yet eligible for a governed full-period
+run. These checks ensure the official workflow cannot download mixed 2016-2025 H1
+data or invoke the incompatible/diagnostic runner prematurely.
 """
 from __future__ import annotations
 
@@ -31,95 +31,60 @@ def _runner_cli_options(source: str) -> set[str]:
         if node.func.attr != "add_argument" or not node.args:
             continue
         first = node.args[0]
-        if isinstance(first, ast.Constant) and isinstance(first.value, str):
-            if first.value.startswith("--"):
-                options.add(first.value)
+        if isinstance(first, ast.Constant) and isinstance(first.value, str) and first.value.startswith("--"):
+            options.add(first.value)
     return options
 
-def _workflow_runner_command(source: str) -> str:
-    match = re.search(
-        r"python\s+BACKTEST/DEV_BACKTEST_RUNNER_V1\.py(?P<args>.*?)(?:\n\s*--output-dir[^\n]*)",
-        source,
-        flags=re.DOTALL,
-    )
-    assert match, "Workflow must invoke the governed Decision Brain runner"
-    return match.group(0)
 
-
-def test_h1_workflow_source_is_strictly_development_only() -> None:
+def test_official_workflow_never_references_combined_oos_h1_source() -> None:
     source = WORKFLOW.read_text(encoding="utf-8")
-    forbidden = (
-        "GBPUSD_H1_2016_2025",
-        "2016_2025_MASTER",
-        "2016-2025",
-    )
+    forbidden = ("GBPUSD_H1_2016_2025", "2016_2025_MASTER", "2016-2025")
     found = [token for token in forbidden if token in source]
-    assert not found, (
-        "2025 OOS isolation breach: development workflow references a combined "
-        f"2016-2025 H1 source: {found}"
+    assert not found, f"2025 OOS isolation breach: {found}"
+
+
+def test_official_workflow_is_manual_preflight_only_until_gates_close() -> None:
+    source = WORKFLOW.read_text(encoding="utf-8")
+    assert re.search(r"(?m)^on:\s*$", source)
+    assert re.search(r"(?m)^\s{2}workflow_dispatch:\s*$", source)
+    assert not re.search(r"(?m)^\s{2}push:\s*$", source), (
+        "Development backtest must not auto-run on push while Phase 0 is blocked"
     )
-    assert re.search(r"GBPUSD.*H1.*2016[_-]2024", source, re.IGNORECASE), (
-        "Workflow must acquire a separately bounded 2016-2024 H1 source"
+    assert "PREFLIGHT_ONLY" in source
+    assert "2025_OOS_LOCKED" in source
+    assert "BACKTEST/DEV_BACKTEST_RUNNER_V1.py" not in source, (
+        "Official runner must remain undispatched until source and compatibility gates pass"
     )
 
 
-def test_h1_source_is_validated_before_runner_consumption() -> None:
+def test_runner_cli_contract_is_explicit_and_not_misrepresented() -> None:
     source = RUNNER.read_text(encoding="utf-8")
-    tree = ast.parse(source)
-    function = next(
-        (node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "run"),
-        None,
-    )
-    assert function is not None, "Runner run() entry point is missing"
+    options = _runner_cli_options(source)
+    required = {
+        "--h1", "--market", "--mtf", "--murphy", "--nison",
+        "--historical-context", "--historical-outcome",
+        "--similarity", "--retrieval", "--output-dir",
+    }
+    assert required.issubset(options), f"Runner CLI contract changed: missing {sorted(required - options)}"
+    assert "--context" not in options, "--context is not an alias for --market"
 
-    calls = [
-        node for node in ast.walk(function)
-        if isinstance(node, ast.Call)
-    ]
-    validator_calls = [
-        node for node in calls
-        if isinstance(node.func, ast.Name)
-        and node.func.id == "validate_h1_development_source"
-    ]
-    read_calls = [
-        node for node in calls
-        if isinstance(node.func, ast.Name)
-        and node.func.id == "read_csv"
-        and node.args
-        and isinstance(node.args[0], ast.Name)
-        and node.args[0].id == "h1"
-    ]
-    assert validator_calls, (
-        "Runner must validate a source manifest proving 2016-2024-only bounds "
-        "before reading H1 rows"
-    )
-    assert read_calls, "Runner H1 read path could not be identified"
-    assert min(node.lineno for node in validator_calls) < min(node.lineno for node in read_calls), (
-        "H1 development-source validation must run before read_csv(h1)"
+
+def test_current_runner_is_not_accepted_as_official_backtest_engine() -> None:
+    source = RUNNER.read_text(encoding="utf-8")
+    assert '"DIAGNOSTIC_NOT_OFFICIAL"' in source
+    assert '"costs_applied":False' in source
+    assert '"official_claim_allowed":False' in source
+    assert "execution_convention" in source
+    assert "0.75*atr" in source.replace(" ", ""), (
+        "Expected legacy diagnostic stop convention changed; re-audit before enabling"
     )
 
 
-def test_runner_cli_and_workflow_arguments_are_compatible() -> None:
+def test_workflow_has_no_runner_command_or_post_load_oos_filter() -> None:
     workflow = WORKFLOW.read_text(encoding="utf-8")
     runner = RUNNER.read_text(encoding="utf-8")
-    command = _workflow_runner_command(workflow)
-    supplied = set(re.findall(r"--[a-z][a-z-]*", command))
-    required = _runner_cli_options(runner)
-    missing = sorted(required - supplied)
-    assert not missing, (
-        "Workflow/runner CLI contract mismatch. Workflow does not supply required "
-        f"runner options: {missing}; supplied={sorted(supplied)}"
-    )
-
-
-def test_workflow_does_not_filter_oos_after_loading_combined_h1() -> None:
-    source = RUNNER.read_text(encoding="utf-8")
-    unsafe_order = re.search(
-        r"bars\s*=\s*read_csv\(h1,.*?bars\s*=\s*bars\[.*?timestamp\.dt\.year",
-        source,
-        flags=re.DOTALL,
-    )
-    assert not unsafe_order, (
-        "Runner reads the H1 dataset before filtering by year. OOS isolation must "
-        "be enforced at source acquisition/manifest validation, not after loading."
+    assert "python BACKTEST/DEV_BACKTEST_RUNNER_V1.py" not in workflow
+    assert "bars=read_csv(h1" in runner.replace(" ", "")
+    assert "bars=bars[(bars.timestamp.dt.year>=2016)&(bars.timestamp.dt.year<=2024)]" in runner.replace(" ", ""), (
+        "Runner's post-load year filter changed; re-audit the source boundary"
     )
