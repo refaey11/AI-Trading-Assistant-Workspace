@@ -17,6 +17,7 @@ class BacktestConfig:
     round_trip_cost_price: float
     initial_equity: float = 10_000.0
     max_bars: int | None = None
+    trade_start_utc: str | None = None
 
 
 def _validated_frame(frame: pd.DataFrame) -> pd.DataFrame:
@@ -80,6 +81,13 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
         raise ValueError("MAX_BARS_MUST_BE_POSITIVE_INTEGER")
 
     data = _validated_frame(frame)
+    trade_start = None
+    if config.trade_start_utc is not None:
+        trade_start = pd.to_datetime(config.trade_start_utc, utc=True, errors="coerce")
+        if pd.isna(trade_start):
+            raise ValueError("INVALID_TRADE_START_TIMESTAMP")
+        if trade_start.year < 2016 or trade_start.year > 2024:
+            raise ValueError("TRADE_START_OUTSIDE_GOVERNED_2016_2024_WINDOW;_2025_LOCKED")
     if len(data) < 222:
         return {"status": "INSUFFICIENT_HISTORY", "trades": [], "trade_count": 0}
 
@@ -92,6 +100,9 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
     while i < end:
         candidate = generate_candidate(data.iloc[: i + 1], symbol, timeframe)
         if candidate is None:
+            i += 1
+            continue
+        if trade_start is not None and data.iloc[i]["timestamp"] < trade_start:
             i += 1
             continue
         entry_bar = i + 1
