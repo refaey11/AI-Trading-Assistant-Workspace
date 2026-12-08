@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 import pandas as pd
 
-from .strategy import generate_candidate
+from .strategy import Candidate, generate_candidate
+from .risk_adapter import evaluate_candidate
 
 
 @dataclass(frozen=True)
@@ -12,7 +13,6 @@ class BacktestConfig:
     # Convert broker spread/commission/slippage into price units before use.
     round_trip_cost_price: float
     initial_equity: float = 10_000.0
-    risk_fraction: float = 0.005
     max_bars: int | None = None
 
 
@@ -25,7 +25,7 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
     """
     if config.round_trip_cost_price < 0:
         raise ValueError("NEGATIVE_COST_NOT_ALLOWED")
-    if config.initial_equity <= 0 or not 0 < config.risk_fraction <= 0.015:
+    if config.initial_equity <= 0:
         raise ValueError("INVALID_BACKTEST_RISK_CONFIGURATION")
     required = {"timestamp", "open", "high", "low", "close"}
     if not required.issubset(frame.columns):
@@ -39,6 +39,7 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
     equity = float(config.initial_equity)
     peak_equity = equity
     trades: list[dict] = []
+    prior_loss_streak = 0
     i = 220
     end = min(len(data) - 1, i + config.max_bars) if config.max_bars is not None else len(data) - 1
     while i < end:
@@ -55,6 +56,20 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
         side = candidate.side
         stop = entry - risk_distance if side == "BUY" else entry + risk_distance
         target = entry + 3.0 * risk_distance if side == "BUY" else entry - 3.0 * risk_distance
+        executable_candidate = Candidate(
+            timestamp=candidate.timestamp, symbol=symbol, timeframe=timeframe,
+            side=side, entry=entry, stop_loss=stop, take_profit=target,
+            atr=candidate.atr, reason=candidate.reason,
+        )
+        risk = evaluate_candidate(
+            executable_candidate, equity=equity, peak_equity=peak_equity,
+            prior_loss_streak=prior_loss_streak,
+        )
+        if not risk["risk_pass"]:
+            if risk["reason"] == "DRAWDOWN_CIRCUIT_BREAKER":
+                break
+            i += 1
+            continue
         exit_price = None
         exit_reason = None
         exit_bar = None
@@ -90,10 +105,11 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
         gross_r = gross_price / risk_distance
         cost_r = config.round_trip_cost_price / risk_distance
         net_r = gross_r - cost_r
-        risk_cash = equity * config.risk_fraction
+        risk_cash = equity * risk["risk_percent"]
         pnl = risk_cash * net_r
         equity += pnl
         peak_equity = max(peak_equity, equity)
+        prior_loss_streak = prior_loss_streak + 1 if net_r < 0 else 0
         trades.append({
             "signal_time": candidate.timestamp,
             "entry_time": data.iloc[entry_bar]["timestamp"].isoformat(),
@@ -105,6 +121,8 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
             "gross_r": gross_r,
             "cost_r": cost_r,
             "net_r": net_r,
+            "risk_percent": risk["risk_percent"],
+            "risk_gate": risk["reason"],
             "pnl": pnl,
             "equity_after": equity,
         })
@@ -135,4 +153,6 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
         "cost_units": "instrument_price_units",
         "trades": trades,
         "execution_enabled": False,
+        "canonical_risk_engine_used": True,
+        "drawdown_circuit_breaker_pct": 5.0,
     }
