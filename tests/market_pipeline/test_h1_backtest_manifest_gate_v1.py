@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ast
+
 import hashlib
 import json
 from pathlib import Path
@@ -165,3 +167,10 @@ def test_runner_preserves_multiple_rule_rows_per_timestamp():
     assert "deduplicate_timestamp: bool = True" in source
     assert 'read_csv(args.murphy, {"timestamp", "status", "direction", "source_rule_id"}, deduplicate_timestamp=False)' in source
     assert 'read_csv(args.nison, {"timestamp", "status", "direction", "rule_id"}, chunksize=400000, deduplicate_timestamp=False)' in source
+
+
+def test_canonical_runner_is_valid_python_and_keeps_legacy_nison_output_alias():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    ast.parse(source)
+    assert '"nison_confirmation": nison_pass_directions' in source
