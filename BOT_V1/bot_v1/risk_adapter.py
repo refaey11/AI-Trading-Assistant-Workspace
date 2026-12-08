@@ -26,7 +26,7 @@ def evaluate_candidate(candidate: Any, *, equity: float, peak_equity: float, pri
         "risk_pass": result.risk_pass,
         "risk_percent": result.risk_percent,
         "rr": result.rr,
-        "position_size": result.position_size,
+        "risk_engine_position_size_unconverted": result.position_size,
         "reason": result.reason,
         "stop_loss": result.stop_loss,
         "take_profit": result.take_profit,
