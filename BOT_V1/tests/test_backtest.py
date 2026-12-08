@@ -99,3 +99,16 @@ def test_backtest_rejects_zero_max_bars():
     })
     with pytest.raises(ValueError, match="MAX_BARS_MUST_BE_POSITIVE_INTEGER"):
         run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002, max_bars=0))
+
+
+def test_backtest_rejects_out_of_order_timestamps_instead_of_sorting():
+    frame = pd.DataFrame({
+        "timestamp": list(pd.date_range("2020-01-01", periods=229, freq="h", tz="UTC"))
+        + [pd.Timestamp("2020-01-01T00:00:00Z")],
+        "open": [1.0] * 230,
+        "high": [1.01] * 230,
+        "low": [0.99] * 230,
+        "close": [1.0] * 230,
+    })
+    with pytest.raises(ValueError, match="NON_MONOTONIC_BACKTEST_TIMESTAMPS"):
+        run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002))
