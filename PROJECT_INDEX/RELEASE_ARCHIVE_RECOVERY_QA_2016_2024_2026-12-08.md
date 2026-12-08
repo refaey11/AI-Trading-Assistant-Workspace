@@ -54,6 +54,21 @@ The recovery workflow verified the ten source ZIPs against their GitHub Release 
 - USDJPY MTF Alignment: `dbd0e380ad428e64a190019e8aceea0c69877ac730a42d10f09f4dacf02639ca`
 - XAUUSD MTF Alignment: `c1318ee23b46b8de7304b9c9d3eb73648a5bcbb1705580d787505c81614d624c`
 
+## Date-bounded raw M1 master recovery — USDCAD
+
+The USDCAD M1 master archive passed the metadata gate: its `YEAR_VALIDATION.json` lists exactly 2016–2024, and `MASTER_SUMMARY.json` spans 2016-01-03 17:00:00 through 2024-12-31 16:58:00. Only after that gate passed was `USDCAD_M1_MASTER_2016_2024.csv` extracted.
+
+Raw-file QA (3,281,224 rows; 8 columns):
+
+- All timestamps parse; years are exactly 2016–2024; monotonic order; zero duplicate timestamps.
+- No nulls in timestamp/OHLC/volume/availability/source; no invalid OHLC rows.
+- Every volume value is zero and `volume_available=False` (3,281,224 rows). This is not a usable volume source.
+- Grouping M1 timestamps into 5-minute buckets yields 661,948 M5 buckets. Their timestamp sequences match the USDCAD M5 Market Structure files exactly in all nine years (9/9).
+- 19,562 M5 buckets contain fewer than five M1 rows; these incomplete groups are preserved and must not be silently repaired or treated as complete bars.
+- The source column identifies `HistData`. This establishes timestamp/bar-index parity with the existing M5 feature output, not proof that HistData is the authoritative source used by the original feature producer. Raw OHLC parity against the separate `MULTI_TF_MARKET_DATA_V1.zip` remains untested because that archive's raw CSVs are mixed/unknown-span and remain unopened.
+
+The archive's year-validation metadata reports duplicate rows in some annual source inputs, while the extracted master file itself has zero duplicate timestamps; this difference is retained as a provenance/assembly note and is not silently reconciled.
+
 ## Separate MULTI_TF_MARKET_DATA archive — metadata-only result
 
 The Release asset `MULTI_TF_MARKET_DATA_V1.zip` was SHA256-verified (`77dfc47d235d569876b97ff8980bab715a09d1ca5fc50909c37001a11a48f729`). Its ZIP inventory contains 30 market-data CSV members with names such as `<SYMBOL>_<TIMEFRAME>.csv`, with no explicit year in their paths. All 30 raw CSV members were skipped and never opened.
