@@ -1,0 +1,42 @@
+name: Workflow OOS and CLI Compatibility Gates
+
+on:
+  pull_request:
+    branches:
+      - current-stack-dev-backtest-2016-2024-v3
+    paths:
+      - ".github/workflows/development-decision-brain-backtest-2016-2024.yml"
+      - ".github/workflows/workflow-oos-cli-compatibility-gates.yml"
+      - "BACKTEST/DEV_BACKTEST_RUNNER_V1.py"
+      - "BACKTEST/GOVERNED_CANONICAL_RUNNER_V3.py"
+      - "BACKTEST/CIRCLECI_RUN_GOVERNED_BACKTEST.py"
+      - "BACKTEST/CIRCLECI_ACQUIRE_GOVERNED_SOURCES.py"
+      - "tests/compatibility/test_development_workflow_oos_cli_contract_v1.py"
+      - "market_pipeline/exness_mt5_h1_adapter_v1.py"
+      - "market_pipeline/h1_backtest_manifest_gate_v1.py"
+      - "market_pipeline/development_source_manifest_gate_v1.py"
+      - "market_pipeline/knowledge_alignment_gate_v1.py"
+      - "compatibility/dynamic_mtf_event_input_adapter_v1.py"
+      - "compatibility/dynamic_mtf_runtime_resolver_v1.py"
+      - "tests/compatibility/test_dynamic_mtf_event_input_adapter_v1.py"
+      - "compatibility/test_dynamic_mtf_runtime_resolver_v1.py"
+      - "tests/market_pipeline/test_h1_backtest_manifest_gate_v1.py"
+      - "tests/market_pipeline/test_exness_mt5_h1_adapter_v1.py"
+      - "PROJECT_INDEX/DEVELOPMENT_BACKTEST_COMPATIBILITY_BLOCKERS_2026-12-08.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-compatibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest
+      - name: Run static OOS isolation and runner compatibility gates
+        run: python -m pytest -q tests/compatibility/test_development_workflow_oos_cli_contract_v1.py tests/compatibility/test_dynamic_mtf_event_input_adapter_v1.py compatibility/test_dynamic_mtf_runtime_resolver_v1.py tests/market_pipeline/test_exness_mt5_h1_adapter_v1.py tests/market_pipeline/test_h1_backtest_manifest_gate_v1.py
