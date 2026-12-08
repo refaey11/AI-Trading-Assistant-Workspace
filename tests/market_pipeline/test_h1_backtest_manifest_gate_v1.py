@@ -174,3 +174,26 @@ def test_canonical_runner_is_valid_python_and_keeps_legacy_nison_output_alias():
     source = runner.read_text(encoding="utf-8")
     ast.parse(source)
     assert '"nison_confirmation": nison_pass_directions' in source
+
+
+def test_canonical_runner_requires_source_backed_numeric_mtf_contract():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    for field in (
+        "mtf_trend_score", "M5_trend_regime", "M15_trend_regime",
+        "M30_trend_regime", "H1_trend_regime", "H4_trend_regime",
+        "D1_trend_regime",
+    ):
+        assert field in source
+    assert "MTF_SOURCE_NOT_CANONICAL_NUMERIC" in source
+    assert "trend_map" not in source
+    assert "EVENT_LEVEL_ROLE_RESOLUTION_NOT_CONNECTED" in source
+    assert 'permission_reasons.append("Dynamic MTF event-level resolution is not connected.")' in source
+
+
+def test_canonical_runner_validates_market_state_contract_before_marking_connected():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    assert "MARKET_STATE_REQUIRED_FIELDS" in source
+    assert "normalize_market_state(record)" in source
+    assert '"status": "CONNECTED" if row.get("market_state_status") == "PASS" else "NOT_EVALUABLE"' in source
