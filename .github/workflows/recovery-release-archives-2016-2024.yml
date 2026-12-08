@@ -129,6 +129,39 @@ jobs:
               raise SystemExit("No explicitly annual 2016-2024 CSV members were found; nothing was restored.")
           PY
 
+      - name: Extract only multi-timeframe archive documentation
+        shell: bash
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          archive = Path("recovery-input/MULTI_TF_MARKET_DATA_V1.zip")
+          output = Path("recovery-output/MULTI_TF_MARKET_DATA_V1_METADATA")
+          output.mkdir(parents=True, exist_ok=True)
+          allow = {"README.json", "MANIFEST.csv"}
+          with zipfile.ZipFile(archive) as zf:
+              found = set()
+              for info in zf.infolist():
+                  if info.is_dir() or Path(info.filename).name not in allow:
+                      continue
+                  if info.file_size > 1024 * 1024:
+                      raise SystemExit("Metadata file exceeds 1 MiB; refusing extraction.")
+                  target = output / Path(info.filename).name
+                  target.write_bytes(zf.read(info))
+                  found.add(target.name)
+          if found != allow:
+              raise SystemExit(f"Expected both metadata files; found: {sorted(found)}")
+          print("Extracted README.json and MANIFEST.csv only; no market-data CSV was opened.")
+          PY
+
+      - name: Upload multi-timeframe archive metadata only
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-tf-market-data-metadata-only-v1
+          path: recovery-output/MULTI_TF_MARKET_DATA_V1_METADATA/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload annual-only multi-timeframe market data
         uses: actions/upload-artifact@v4
         with:
