@@ -197,3 +197,13 @@ def test_canonical_runner_validates_market_state_contract_before_marking_connect
     assert "MARKET_STATE_REQUIRED_FIELDS" in source
     assert "normalize_market_state(record)" in source
     assert '"status": "CONNECTED" if row.get("market_state_status") == "PASS" else "NOT_EVALUABLE"' in source
+
+
+def test_mtf_missing_asof_rows_remain_not_evaluable_and_block_permission():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    assert 'joined["mtf_input_status"]' in source
+    assert '{True: "PASS", False: "NOT_EVALUABLE"}' in source
+    assert 'permission_reasons.append("Source-backed MTF features are unavailable for this event.")' in source
+    assert 'out = {"volume_available": False}' in source
+    assert 'out["mtf_trend_score"] = float(value)' in source
