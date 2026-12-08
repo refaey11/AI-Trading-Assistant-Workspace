@@ -15,6 +15,8 @@ from typing import Any
 
 import pandas as pd
 
+from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
+
 ROOT = Path(__file__).resolve().parents[1]
 BRAIN = ROOT / "RECOVERED_SOURCES/DECISION_BRAIN_V1/decision_brain.py"
 HANDOFF = ROOT / "compatibility/knowledge_decision_handoff.py"
@@ -105,6 +107,8 @@ def brain_row(row: pd.Series) -> dict[str, Any]:
 
 
 def run(args) -> dict[str, Any]:
+    # Validate authorization and artifact integrity before reading any H1 rows.
+    validate_official_h1_source(args.h1)
     bars = read_csv(args.h1, {"timestamp", "open", "high", "low", "close"})
     bars = bars[(bars.timestamp.dt.year >= 2016) & (bars.timestamp.dt.year <= 2024)].copy()
     if bars.empty:
