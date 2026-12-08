@@ -50,3 +50,52 @@ def test_backtest_rejects_2025_even_when_called_as_library():
     })
     with pytest.raises(ValueError, match="2025_LOCKED"):
         run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002))
+
+
+def test_backtest_rejects_non_finite_ohlc():
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2020-01-01", periods=230, freq="h", tz="UTC"),
+        "open": [1.0] * 229 + [float("inf")],
+        "high": [1.01] * 230,
+        "low": [0.99] * 230,
+        "close": [1.0] * 230,
+    })
+    with pytest.raises(ValueError, match="NON_FINITE_OHLC"):
+        run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002))
+
+
+def test_backtest_rejects_inconsistent_ohlc():
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2020-01-01", periods=230, freq="h", tz="UTC"),
+        "open": [1.0] * 230,
+        "high": [0.9] * 230,
+        "low": [0.99] * 230,
+        "close": [1.0] * 230,
+    })
+    with pytest.raises(ValueError, match="INVALID_OHLC_HIGH"):
+        run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002))
+
+
+def test_backtest_rejects_invalid_per_bar_cost():
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2020-01-01", periods=230, freq="h", tz="UTC"),
+        "open": [1.0] * 230,
+        "high": [1.01] * 230,
+        "low": [0.99] * 230,
+        "close": [1.0] * 230,
+        "round_trip_cost_price": [0.0002] * 229 + [-0.0001],
+    })
+    with pytest.raises(ValueError, match="INVALID_PER_BAR_ROUND_TRIP_COST"):
+        run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002))
+
+
+def test_backtest_rejects_zero_max_bars():
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2020-01-01", periods=230, freq="h", tz="UTC"),
+        "open": [1.0] * 230,
+        "high": [1.01] * 230,
+        "low": [0.99] * 230,
+        "close": [1.0] * 230,
+    })
+    with pytest.raises(ValueError, match="MAX_BARS_MUST_BE_POSITIVE_INTEGER"):
+        run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002, max_bars=0))
