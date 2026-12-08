@@ -45,7 +45,8 @@ def calculate_volume_lots(
     raw_lots = risk_cash / loss_per_lot
     step = Decimal(str(volume_step))
     rounded = (Decimal(str(raw_lots)) / step).to_integral_value(rounding=ROUND_DOWN) * step
-    lots = float(rounded)
+    max_aligned = (Decimal(str(volume_max)) / step).to_integral_value(rounding=ROUND_DOWN) * step
+    lots = float(min(rounded, max_aligned))
     if lots < volume_min:
         return {
             "valid": False, "lots": None, "reason": "RISK_BUDGET_BELOW_MINIMUM_VOLUME",
