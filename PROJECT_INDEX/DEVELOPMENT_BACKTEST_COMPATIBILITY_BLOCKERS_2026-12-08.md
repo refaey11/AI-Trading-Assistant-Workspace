@@ -15,7 +15,7 @@ Scope: Existing Decision Brain development workflow, CircleCI acquisition path, 
 
 ## Verified blockers
 
-1. **H1 source boundary:** The known Dropbox H1 archive is a combined 2016-2025 source. The previously inspected Exness candidate covers March 2017-December 2024 only and does not provide complete 2016-2024 coverage. No independently verified 2016-2024-only H1 source has been located.
+1. **H1 source boundary:** A direct Dropbox listing of `/New 8` and a title search for `GBPUSD_H1` found only the combined `GBPUSD_H1_2016_2025_MASTER.zip` H1 archives; no independent 2016-2024 H1 file was found. The previously inspected Exness candidate covers March 2017-December 2024 only and does not provide complete 2016-2024 coverage. No independently verified 2016-2024-only H1 source has been located.
 2. **Other mixed-scope source bundles:** The existing MTF and Historical Context/Outcome packages are not proven to be development-only. Existing audits identify 2025-containing or multi-year packages. The source acquisition script downloads and extracts these archives; that is not permitted while their OOS content has not been isolated.
 3. **Market State provenance:** The configured Market State file has not been proven to be 2016-2024-only with a source manifest suitable for the governed runner.
 4. **Similarity/Retrieval boundary:** The canonical runner records directory-level metadata snapshots for Similarity and Retrieval; it does not parse them into direction. Their exact development-only artifact provenance still needs validation. The legacy runner's shadow/hard-coded retrieval fields must not be mistaken for genuine component consumption.
