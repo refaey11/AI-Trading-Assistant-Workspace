@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 
@@ -74,7 +75,9 @@ class MT5ReadOnlyFeed:
         missing = required - set(frame.columns)
         if missing:
             raise ValueError(f"MT5_SCHEMA_MISSING:{sorted(missing)}")
-        frame["timestamp"] = pd.to_datetime(frame["time"], unit="s", utc=True)
+        frame["timestamp"] = pd.to_datetime(frame["time"], unit="s", utc=True, errors="coerce")
+        if frame["timestamp"].isna().any():
+            raise ValueError("INVALID_MT5_BAR_TIMESTAMPS")
         frame = frame[["timestamp", "open", "high", "low", "close", "tick_volume", "spread"]]
         frame = frame.sort_values("timestamp").reset_index(drop=True)
         if frame["timestamp"].duplicated().any():
@@ -84,8 +87,12 @@ class MT5ReadOnlyFeed:
             frame[col] = pd.to_numeric(frame[col], errors="coerce")
         if frame[numeric].isna().any().any():
             raise ValueError("NON_NUMERIC_OR_NULL_MARKET_DATA")
+        if not np.isfinite(frame[numeric].to_numpy(dtype=float)).all():
+            raise ValueError("NON_FINITE_MARKET_DATA")
         if (frame["spread"] < 0).any() or (frame["tick_volume"] < 0).any():
             raise ValueError("NEGATIVE_SPREAD_OR_TICK_VOLUME")
+        if (frame[["open", "high", "low", "close"]] <= 0).any().any():
+            raise ValueError("NON_POSITIVE_OHLC")
         if (frame["high"] < frame[["open", "close", "low"]].max(axis=1)).any():
             raise ValueError("INVALID_OHLC_HIGH")
         if (frame["low"] > frame[["open", "close", "high"]].min(axis=1)).any():
