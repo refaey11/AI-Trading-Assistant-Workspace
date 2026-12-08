@@ -14,6 +14,7 @@ on:
       - "tests/compatibility/test_development_workflow_oos_cli_contract_v1.py"
       - "market_pipeline/exness_mt5_h1_adapter_v1.py"
       - "market_pipeline/h1_backtest_manifest_gate_v1.py"
+      - "market_pipeline/knowledge_alignment_gate_v1.py"
       - "tests/market_pipeline/test_h1_backtest_manifest_gate_v1.py"
       - "tests/market_pipeline/test_exness_mt5_h1_adapter_v1.py"
       - "PROJECT_INDEX/DEVELOPMENT_BACKTEST_COMPATIBILITY_BLOCKERS_2026-12-08.md"
