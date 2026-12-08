@@ -136,3 +136,68 @@ Remediation:
 - Decision Brain, Murphy/Nison book semantics, TIZ metadata-only boundary, Similarity evidence-only role, and canonical Risk constants remain unchanged.
 - GitHub Actions runs real unit/runtime tests, not only text assertions.
 - PR remains unmerged until project governance review.
+
+
+## 2026-12-08 GitHub-wide branch reconciliation and implementation update
+
+### Additional branch/source search
+
+Inspected recursive Git trees for the relevant available branches, including:
+- `audit/mtf-archive-producer-lineage`
+- `audit/mtf-github-only-source-search-2026-11-19`
+- `audit/mtf-seven-features-forensic-recovery-v1`
+- `feature/mtf-source-intake-gate-v1-2026-12-04`
+- `feature/mtf-producer-feature-lineage-contract-v1`
+- `feature/mtf-producer-v1-contract`
+- `feature/mtf-producer-v1-design`
+- `feature/mtf-v2-evidence-envelope-gate-v1`
+- `feature/dynamic-mtf-runtime-binding-integration-v1`
+- `feat/mtf-runtime-resolver-v1`
+- `design/mtf-producer-v2-alternative-contract-v1`
+- `audit/dropbox-gbpusd-2020-source-reconciliation-2026-11-21`
+
+Repository-scoped GitHub searches for `DYNAMIC_MTF_BINDING_CONTRACT_V1.json`, `mtf_test2/M5.csv`, `M1_TitanFX_2020_2024`, `GBPUSD_M1_MASTER_2016_2026_V1.zip`, and `PIVOT_SEQUENCE_V2` returned no indexed code/file results.
+
+Reconciled findings:
+- The six-timeframe historical MTF aligned artifact family and its six field families exist in historical audit evidence; that does not recover the exact seven-field numeric producer formulas.
+- The original Market Structure / six-timeframe numeric producer remains unrecovered. Existing seven Brain MTF fields remain semantically unresolved; do not infer encodings or score formulas from their observed values.
+- The authoritative Dynamic MTF binding JSON and examples were recovered in a reconstructed archive according to prior audits, but the standalone JSON is not present in the inspected GitHub trees. The existing resolver and binding adapter are present.
+- The Dynamic MTF compatibility review documents unresolved role repetition/context semantics and confirms that the resolver does not authenticate timestamps, lineage, freshness, or producer identity.
+- The MTF Producer V2 branch contains an isolated deterministic structure prototype and evidence-envelope validator. The prototype is explicitly not production-ready, does not detect pivots, does not authenticate clocks, and has no runtime integration. The canonical PIVOT_SEQUENCE_V2 executable detector and verified six-timeframe outputs remain unrecovered. Do not promote this prototype into the live/canonical path.
+- The 2020–2024 M1/TitanFX-derived volume and six-timeframe derived outputs are described in prior audit records, but the raw `mtf_test2/M5.csv` through `D1.csv` files are absent from the inspected GitHub trees. The 2025 HistData volume remains unusable; do not substitute it.
+- The MTF M1 source-intake tool is present in the source-intake branch, but it is structural-only and explicitly does not authenticate provider identity, timezone, availability, or producer semantics.
+- No standalone authoritative Time/Session runtime/contract was found.
+
+### New implementation in PR #155
+
+The following changes were added to the working branch:
+- `compatibility/dynamic_mtf_event_input_adapter_v1.py`: strict schema/type/exact-event-time adapter for producer-supplied Dynamic MTF event facts. It rejects missing fields, unsupported timeframes, duplicate event/timeframe rows, unknown booleans, invalid alignment states, and future availability. It does not derive any evidence facts.
+- `tests/compatibility/test_dynamic_mtf_event_input_adapter_v1.py`: synthetic tests for explicit facts, exact-event-only lookup, future evidence, duplicate rows, unsupported timeframes, invalid booleans, and invalid alignment labels.
+- `BACKTEST/GOVERNED_CANONICAL_RUNNER_V3.py`: optional `--dynamic-mtf` input; its development manifest is checked before H1 data is read; exact-event evidence is passed to the existing `resolve_mtf_event` resolver; resolver outputs and reasons are recorded in event evidence.
+- Both OOS compatibility workflows now run the new adapter and resolver tests.
+
+**Critical authorization boundary:** the resolver is now wired for evidence observation, but `DYNAMIC_MTF_RUNTIME_AUTHORIZED = False` remains explicit. Even a resolver PASS is emitted as `RESOLVED_NOT_AUTHORIZED` and a no-trade reason is added until the authoritative binding contract is restored and the documented compatibility questions are resolved. This prevents the new adapter from silently authorizing a strategy path.
+
+### Volume decision
+
+No raw volume file or authoritative feature-to-volume-regime transform was recovered from GitHub. The historical audit's raw `volume` field is not interchangeable with the Brain's signed numeric `*_volume_regime` fields. Therefore no raw volume value is mapped to a directional/regime score, no volume engine is fabricated, and `volume_available` remains false in the canonical Brain row until a source-backed producer contract and actual source bundle are reviewed.
+
+### Verification and remaining work
+
+The latest Actions run for the PR merge test commit completed successfully:
+- Actions Smoke Test and OOS Compatibility Guards: 59 passed.
+- Workflow OOS and CLI Compatibility Gates: 59 passed.
+- Risk Contract Separation Tests: success.
+- Current Stack Development Backtest V5.4 workflow: success.
+- TIZ Metadata-Only Compatibility: success.
+
+These are CI and compatibility results only. They do not prove a full historical Decision Brain runtime or official backtest.
+
+Next:
+1. Restore the exact authoritative Dynamic MTF binding contract and resolve its documented compatibility questions.
+2. Obtain the source producer's event-level facts under the strict new adapter schema and independently review its lineage/clock semantics.
+3. Restore the actual 2020–2024 volume source files and exact producer/feature semantics; keep volume unavailable until then.
+4. Recover the exact original MTF numeric producer or formally approve a separately versioned replacement contract; do not reverse-engineer.
+5. Only then run a full development-only E2E test and official 2016–2024 backtest.
+
+The PR remains Draft/unmerged. 2025 remains locked and was not accessed or used. No live trading or orders were enabled.
