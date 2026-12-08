@@ -81,7 +81,7 @@ jobs:
                                   elif cell.get("cell_type") == "markdown":
                                       parts.append(f"\n# Notebook markdown cell {i}\n" + src)
                               if parts:
-                                  safe_parts = [re.sub(r'[" :<>|*?\\r\\n]', "_", part) for part in p.parts]
+                                  safe_parts = [re.sub(r'["/:<>|*?\r\n]', "_", part) for part in p.parts]
                                   target = out / archive.stem / pathlib.Path(*safe_parts[:-1]) / (safe_parts[-1] + ".cells.txt")
                                   target.parent.mkdir(parents=True, exist_ok=True)
                                   target.write_text("\n".join(parts), encoding="utf-8")
@@ -91,7 +91,7 @@ jobs:
                           continue
                       if take:
                           data = zf.read(info)
-                          safe_parts = [re.sub(r'[" :<>|*?\\r\\n]', "_", part) for part in p.parts]
+                          safe_parts = [re.sub(r'["/:<>|*?\r\n]', "_", part) for part in p.parts]
                           target = out / archive.stem / pathlib.Path(*safe_parts)
                           target.parent.mkdir(parents=True, exist_ok=True)
                           target.write_bytes(data)
