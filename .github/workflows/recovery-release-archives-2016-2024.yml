@@ -163,7 +163,7 @@ jobs:
 
           source = Path("recovery-input")
           output = Path("recovery-output")
-          pattern = re.compile(r"^HISTDATA_COM_(ASCII|MT)_(EURUSD|GBPUSD|USDCAD|USDJPY|XAUUSD)_M1(201[6-9])\\.zip$")
+          pattern = re.compile(r"^HISTDATA_COM_(ASCII|MT)_(EURUSD|GBPUSD|USDCAD|USDJPY|XAUUSD)_M1(201[6-9])\.zip$")
           manifest = []
           for archive in sorted(source.glob("HISTDATA_COM_*.zip")):
               match = pattern.match(archive.name)
@@ -177,7 +177,7 @@ jobs:
                       if info.is_dir() or not info.filename.lower().endswith(".csv"):
                           continue
                       member = PurePosixPath(info.filename)
-                      member_years = {int(y) for y in re.findall(r"20\\d{2}", info.filename)}
+                      member_years = {int(y) for y in re.findall(r"20\d{2}", info.filename)}
                       if member_years and member_years != {asset_year}:
                           continue
                       if member.is_absolute() or ".." in member.parts or "\\\\" in info.filename:
