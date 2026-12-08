@@ -19,7 +19,7 @@ def test_normalizes_and_preserves_tick_volume_and_spread_as_raw(tmp_path: Path):
     assert row['source_symbol']=='GBPUSDm' and row['canonical_symbol']=='GBPUSD'
     assert m['official_backtest_eligible'] is False and 2016 in m['missing_years']
     saved=json.loads((tmp_path/'normalized.csv.manifest.json').read_text())
-    assert saved['tick_volume_semantics']=='RAW_TICK_VOLUME_NOT_REAL_VOLUME'
+    assert saved['tick_volume_semantics']=='RAW_TICK_VOLUME_NOT_REAL_VOLUME'\n    import hashlib\n    assert saved['window'] == '2016-2024'\n    assert saved['normalized_output_sha256'] == hashlib.sha256(out.read_bytes()).hexdigest()
 
 def test_rejects_2025_before_writing_output(tmp_path: Path):
     src=write(tmp_path/'source.csv',['2025.01.01\t00:00\t1.2\t1.21\t1.19\t1.205\t120\t18'])
