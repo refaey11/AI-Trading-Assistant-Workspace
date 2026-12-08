@@ -104,7 +104,7 @@ def test_backtest_rejects_zero_max_bars():
 def test_backtest_rejects_out_of_order_timestamps_instead_of_sorting():
     frame = pd.DataFrame({
         "timestamp": list(pd.date_range("2020-01-01", periods=229, freq="h", tz="UTC"))
-        + [pd.Timestamp("2020-01-01T00:00:00Z")],
+        + [pd.Timestamp("2020-01-01T00:30:00Z")],
         "open": [1.0] * 230,
         "high": [1.01] * 230,
         "low": [0.99] * 230,
