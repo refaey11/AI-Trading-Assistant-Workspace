@@ -41,6 +41,7 @@ MTF_REQUIRED_FIELDS = (
     "M30_trend_regime", "H1_trend_regime", "H4_trend_regime",
     "D1_trend_regime",
 )
+DYNAMIC_MTF_RUNTIME_AUTHORIZED = False  # Contract/source review is still open; resolver output is evidence-only.
 MARKET_STATE_REQUIRED_FIELDS = {
     "timestamp", "close", "trend", "structure_event", "volume_state",
     "volatility_state", "location", "market_interpretation",
@@ -270,6 +271,7 @@ def run(args) -> dict[str, Any]:
             "market_structure": {"status": "CONNECTED_OR_UNRESOLVED", "direction": None},
             "dynamic_mtf": {
                 "status": dynamic_mtf_result.status,
+                "runtime_authorized": DYNAMIC_MTF_RUNTIME_AUTHORIZED,
                 "alignment_state": dynamic_mtf_result.alignment_state,
                 "selected_execution_timeframe": dynamic_mtf_result.selected_execution_timeframe,
                 "context_timeframes_used": list(dynamic_mtf_result.context_timeframes_used),
@@ -330,6 +332,8 @@ def run(args) -> dict[str, Any]:
             permission_reasons.append("Dynamic MTF event-level evidence is not evaluable.")
         if dynamic_mtf_result.alignment_state != "ALIGNED":
             permission_reasons.append("Dynamic MTF alignment is not explicitly ALIGNED.")
+        if not DYNAMIC_MTF_RUNTIME_AUTHORIZED:
+            permission_reasons.append("Dynamic MTF runtime is blocked pending authoritative binding-contract recovery and compatibility approval.")
         trade_allowed = trade_permission_gate(
             risk_pass=risk_status == "PASS",
             handoff_abstain=h["gates"]["abstain"],
@@ -346,7 +350,9 @@ def run(args) -> dict[str, Any]:
             "nison_contradiction": nison_contradiction,
             "market_state_status": row.get("market_state_status", "NOT_EVALUABLE"),
             "mtf_input_status": row.get("mtf_input_status", "NOT_EVALUABLE"),
-            "dynamic_mtf_status": dynamic_mtf_result.status,
+            "dynamic_mtf_status": "RESOLVED_NOT_AUTHORIZED" if dynamic_mtf_result.status == "PASS" else dynamic_mtf_result.status,
+            "dynamic_mtf_resolver_status": dynamic_mtf_result.status,
+            "dynamic_mtf_permission_status": "BLOCKED_CONTRACT_REVIEW" if not DYNAMIC_MTF_RUNTIME_AUTHORIZED else "AUTHORIZED",
             "dynamic_mtf_alignment": dynamic_mtf_result.alignment_state,
             "dynamic_mtf_execution_timeframe": dynamic_mtf_result.selected_execution_timeframe,
             "dynamic_mtf_roles": {
@@ -386,6 +392,7 @@ def run(args) -> dict[str, Any]:
             "status": "CONNECTED" if dynamic_mtf_path is not None else "NOT_SUPPLIED",
             "source_path": str(dynamic_mtf_path) if dynamic_mtf_path is not None else None,
             "event_resolver": "EXISTING_RESOLVER_V1",
+            "runtime_authorized": DYNAMIC_MTF_RUNTIME_AUTHORIZED,
             "direction_generated": False,
         },
         "tiz": {"status": "NOT_EVALUABLE", "hardcoded_pass": False, "boundary": tiz_boundary["status"]},
