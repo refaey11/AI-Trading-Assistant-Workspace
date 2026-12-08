@@ -111,13 +111,13 @@ def first_value(row: pd.Series, aliases: list[str]):
 
 def brain_row(row: pd.Series) -> dict[str, Any]:
     """Pass through only producer-serialized numeric MTF contract fields."""
-    out = {
-        "mtf_trend_score": float(row["mtf_trend_score"]),
-        "volume_available": False,
-    }
+    out = {"volume_available": False}
+    for field in MTF_REQUIRED_FIELDS:
+        value = row.get(field)
+        if value is not None and pd.notna(value):
+            out[field] = float(value)
+    # Volume remains unavailable until its source lineage is explicitly joined.
     for tf in ("M5", "M15", "M30", "H1", "H4", "D1"):
-        out[f"{tf}_trend_regime"] = float(row[f"{tf}_trend_regime"])
-        # Volume remains unavailable until its source lineage is explicitly joined.
         out[f"{tf}_volume_regime"] = 0.0
     return out
 
@@ -190,6 +190,9 @@ def run(args) -> dict[str, Any]:
     joined = asof_join(joined, n, "_nison")
     joined = asof_join(joined, hc[["timestamp", "context_signature"]].rename(columns={"context_signature": "historical_context_signature"}), "_hc")
     joined = asof_join(joined, ho[["timestamp", "context_signature"]].rename(columns={"context_signature": "historical_outcome_signature"}), "_ho")
+    joined["mtf_input_status"] = joined[list(MTF_REQUIRED_FIELDS)].notna().all(axis=1).map(
+        {True: "PASS", False: "NOT_EVALUABLE"}
+    )
 
     brain = load_module(BRAIN, "decision_brain_v1")
     handoff = load_module(HANDOFF, "knowledge_decision_handoff")
@@ -214,6 +217,12 @@ def run(args) -> dict[str, Any]:
                 "status": "CONNECTED" if row.get("market_state_status") == "PASS" else "NOT_EVALUABLE",
                 "direction": None,
                 "volume_status": "NOT_EVALUABLE_UNTIL_GOVERNED_VOLUME_JOIN",
+            },
+            "mtf_source": {
+                "status": row.get("mtf_input_status", "NOT_EVALUABLE"),
+                "required_fields": list(MTF_REQUIRED_FIELDS),
+                "categorical_translation": False,
+                "imputation": False,
             },
             "market_structure": {"status": "CONNECTED_OR_UNRESOLVED", "direction": None},
             "dynamic_mtf": {
@@ -264,6 +273,8 @@ def run(args) -> dict[str, Any]:
         permission_reasons = list(assessment.no_trade_reasons)
         if row.get("market_state_status") != "PASS":
             permission_reasons.append("Market State source contract is not evaluable.")
+        if row.get("mtf_input_status") != "PASS":
+            permission_reasons.append("Source-backed MTF features are unavailable for this event.")
         # The Dynamic MTF event resolver exists as a standalone contract, but this
         # canonical runner does not yet receive its auditable per-event outputs.
         permission_reasons.append("Dynamic MTF event-level resolution is not connected.")
@@ -282,6 +293,7 @@ def run(args) -> dict[str, Any]:
             "nison_record_count": row.get("nison_record_count"),
             "nison_contradiction": nison_contradiction,
             "market_state_status": row.get("market_state_status", "NOT_EVALUABLE"),
+            "mtf_input_status": row.get("mtf_input_status", "NOT_EVALUABLE"),
             "dynamic_mtf_status": "NOT_EVALUABLE",
             "historical_context_asof": pd.notna(row.get("historical_context_signature")),
             "historical_outcome_asof": pd.notna(row.get("historical_outcome_signature")),
