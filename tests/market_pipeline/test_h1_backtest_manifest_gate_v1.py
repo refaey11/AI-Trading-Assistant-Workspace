@@ -188,8 +188,12 @@ def test_canonical_runner_requires_source_backed_numeric_mtf_contract():
         assert field in source
     assert "MTF_SOURCE_NOT_CANONICAL_NUMERIC" in source
     assert "trend_map" not in source
-    assert "EVENT_LEVEL_ROLE_RESOLUTION_NOT_CONNECTED" in source
-    assert 'permission_reasons.append("Dynamic MTF event-level resolution is not connected.")' in source
+    assert "resolve_mtf_event(" in source
+    assert "normalize_dynamic_mtf_records(" in source
+    assert "evidence_for_event(dynamic_mtf_index, ts)" in source
+    assert 'permission_reasons.append("Dynamic MTF event-level evidence is not evaluable.")' in source
+    assert 'permission_reasons.append("Dynamic MTF alignment is not explicitly ALIGNED.")' in source
+    assert 'p.add_argument("--dynamic-mtf", required=False, type=Path)' in source
 
 
 def test_canonical_runner_validates_market_state_contract_before_marking_connected():
@@ -255,3 +259,20 @@ def test_canonical_runner_validates_all_development_manifests_before_any_csv_rea
     run_body = source.split("def run(args)", 1)[1]
     assert run_body.index("validate_official_h1_source(args.h1)") < run_body.index("validate_development_window_source")
     assert run_body.index("validate_development_window_source") < run_body.index('read_csv(args.h1')
+
+
+
+def test_dynamic_mtf_resolver_is_wired_but_optional_source_fails_closed():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    assert "dynamic_mtf_path = getattr(args, \"dynamic_mtf\", None)" in source
+    assert '"status": "CONNECTED" if dynamic_mtf_path is not None else "NOT_SUPPLIED"' in source
+    assert 'if dynamic_mtf_result.status != "PASS":' in source
+    assert 'if dynamic_mtf_result.alignment_state != "ALIGNED":' in source
+
+
+def test_dynamic_mtf_source_manifest_is_checked_before_h1_rows_are_read():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    run_body = source.split("def run(args)", 1)[1]
+    assert run_body.index('validate_development_window_source(dynamic_mtf_path, "dynamic_mtf")') < run_body.index('read_csv(args.h1')
