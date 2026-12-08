@@ -1,0 +1,67 @@
+# Release Archive Recovery QA — 2016–2024
+
+Date: 2026-12-08  
+Repository: `refaey11/AI-Trading-Assistant-Workspace`  
+Recovery PR: #158 (draft; do not merge without explicit approval)  
+Source: GitHub Release `workspace-v1`
+
+## Scope and OOS boundary
+
+Recovered only CSV archive members whose full member path explicitly contains exactly one year token in 2016–2024. Members with no explicit year, multiple years, 2025+, or unsafe paths were skipped without opening their contents. The ZIP central directory was used for member-name/size inventory; this is metadata inspection, not reading CSV rows.
+
+2025 remains locked OOS. No 2025 or later CSV member was extracted, parsed, tuned on, or used for a test.
+
+## Recovery result
+
+The five symbol-specific Market Structure and MTF Alignment archives yielded 36 CSVs per symbol:
+
+- 27 Market Structure files: M5, M15, M30 for each year 2016–2024.
+- 9 MTF Alignment files: one M5-base alignment file per year 2016–2024.
+
+| Symbol | CSV files | Total rows | M5 Structure rows | M15 Structure rows | M30 Structure rows | MTF rows |
+|---|---:|---:|---:|---:|---:|---:|
+| EURUSD | 36 | 1,679,296 | 671,659 | 223,984 | 111,994 | 671,659 |
+| GBPUSD | 36 | 1,679,175 | 671,601 | 223,978 | 111,995 | 671,601 |
+| USDCAD | 36 | 1,655,025 | 661,948 | 220,747 | 110,382 | 661,948 |
+| USDJPY | 36 | 1,679,497 | 671,738 | 224,013 | 112,008 | 671,738 |
+| XAUUSD | 36 | 1,571,881 | 628,608 | 209,699 | 104,966 | 628,608 |
+| **Total** | **180** | **8,264,874** | **3,305,554** | **1,102,421** | **550,345** | **3,305,554** |
+
+Totals: 135 Market Structure files (4,959,320 rows) and 45 MTF Alignment files (3,305,554 rows).
+
+## Structural QA
+
+- All 180 recovered CSVs parsed successfully.
+- All timestamps parsed successfully, were monotonic within each file, and had no duplicates.
+- For every symbol and each of the nine years, the M5 Structure timestamp sequence exactly matched the corresponding MTF Alignment timestamp sequence (45/45 yearly comparisons passed).
+- Market Structure schema: 27 columns.
+- MTF Alignment schema: 106 columns, including `mtf_trend_score`, `mtf_bullish_count`, `mtf_bearish_count`, `mtf_neutral_count`, and trend-regime/structure/candlestick evidence fields for M5, M15, M30, H1, H4, and D1.
+- The recovered Structure and MTF feature CSVs do not contain raw OHLC candle fields or a volume field. They are feature/evidence tables, not a replacement for raw market bars or Volume Confirmation inputs.
+- The MTF Alignment files have no nulls in `mtf_trend_score` or `M5_trend_regime`. Higher-timeframe warm-up null counts across all five symbols are: M15=130, M30=272, H1=542, H4=1,763, D1=9,096. These remain null; no imputation or row dropping was performed.
+
+## Source digests
+
+The recovery workflow verified the ten source ZIPs against their GitHub Release SHA256 digests before ZIP member inspection:
+
+- EURUSD Market Structure: `5d655c82f6acc40f586784890a4159b3ca9ccbbc828298c4f41b6fdd83253a67`
+- GBPUSD Market Structure: `91117804bcffb66da9e8cae61b92b0a86c18b19c7007178b9d04f9bc8aaee275`
+- USDCAD Market Structure: `28f7f4c2c304b8a90cd128e4fd70bda20053bd6ba60c04b702ae1803a3625f16`
+- USDJPY Market Structure: `52e9108b987e5337dbbef0847f0d43b6ddd71e20fb833da9018f69647e61003a`
+- XAUUSD Market Structure: `b5d55ca975fc7f8786e88be58123b1d0ac02a81823de50bb05acace0a9932d30`
+- EURUSD MTF Alignment: `a251c37a9b1dd46ac5cf7220c66ba3ec46fe891e522db08d012e6a5070a5f011`
+- GBPUSD MTF Alignment: `f2149e7d3051ea0c5b205a82ae9e187b2eac292bafbac1cd2db512f0e902ed53`
+- USDCAD MTF Alignment: `e25348509f53252034bbe7e46497a5feda394b02aa0f900bc23dea1566b9a341`
+- USDJPY MTF Alignment: `dbd0e380ad428e64a190019e8aceea0c69877ac730a42d10f09f4dacf02639ca`
+- XAUUSD MTF Alignment: `c1318ee23b46b8de7304b9c9d3eb73648a5bcbb1705580d787505c81614d624c`
+
+## Remaining blockers
+
+1. Original producer implementation/formulas for `trend_regime`, `mtf_trend_score`, and the full Market Structure feature set have not been recovered. Existing feature outputs are preserved as evidence; formulas must not be inferred or silently rebuilt.
+2. `VOLUME_CONFIRMATION_V2` producer/source contract and authoritative volume inputs remain missing.
+3. The recovered Structure/MTF CSVs do not contain raw OHLC bars, so they cannot independently authorize an official backtest.
+4. Timestamp timezone/session semantics and source-specific freshness rules still require authoritative producer documentation.
+5. The separate `MULTI_TF_MARKET_DATA_V1.zip` Release archive is being added to the same fail-closed recovery workflow. Its CSV members will only be opened if each member path explicitly identifies exactly one allowed year 2016–2024; mixed-span or ambiguous members will remain unopened.
+
+## Authorization status
+
+These recovered files are quarantined QA/evidence inputs only. This report does not authorize official backtesting, tuning, live signals, dynamic MTF runtime authorization, Volume confirmation, or live execution. Risk remains a hard gate; missing/stale/invalid/conflicting evidence must continue to abstain/NO_TRADE.
