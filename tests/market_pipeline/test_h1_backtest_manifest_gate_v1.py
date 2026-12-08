@@ -206,4 +206,4 @@ def test_mtf_missing_asof_rows_remain_not_evaluable_and_block_permission():
     assert '{True: "PASS", False: "NOT_EVALUABLE"}' in source
     assert 'permission_reasons.append("Source-backed MTF features are unavailable for this event.")' in source
     assert 'out = {"volume_available": False}' in source
-    assert 'out["mtf_trend_score"] = float(value)' in source
+    assert "out[field] = float(value)" in source
