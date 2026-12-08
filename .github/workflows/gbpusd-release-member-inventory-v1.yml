@@ -101,7 +101,7 @@ jobs:
 
           tail_start = max(0, size - 65557)
           tail = get_range(tail_start, size - 1)
-          eocd_sig = b"PK\\x05\\x06"
+          eocd_sig = b"PK\x05\x06"
           pos = tail.rfind(eocd_sig)
           if pos < 0 or len(tail) - pos < 22:
               raise SystemExit("ZIP_EOCD_NOT_FOUND_IN_TAIL")
@@ -111,11 +111,11 @@ jobs:
           cd_offset = eocd[6]
           if cd_size == 0xFFFFFFFF or cd_offset == 0xFFFFFFFF:
               locator_pos = pos - 20
-              if locator_pos < 0 or tail[locator_pos:locator_pos+4] != b"PK\\x06\\x07":
+              if locator_pos < 0 or tail[locator_pos:locator_pos+4] != b"PK\x06\x07":
                   raise SystemExit("ZIP64_LOCATOR_NOT_FOUND")
               _, _, zip64_offset, _ = struct.unpack_from("<4sLQL", tail, locator_pos)
               z64 = get_range(zip64_offset, zip64_offset + 55)
-              if z64[:4] != b"PK\\x06\\x06":
+              if z64[:4] != b"PK\x06\x06":
                   raise SystemExit("ZIP64_EOCD_NOT_FOUND")
               z = struct.unpack_from("<4sQ2H2I4Q", z64, 0)
               entries, cd_size, cd_offset = z[7], z[8], z[9]
@@ -129,7 +129,7 @@ jobs:
           }
           cursor = 0
           while cursor < len(central):
-              if central[cursor:cursor+4] != b"PK\\x01\\x02":
+              if central[cursor:cursor+4] != b"PK\x01\x02":
                   raise SystemExit(f"CENTRAL_DIRECTORY_PARSE_ERROR_AT_{cursor}")
               values = struct.unpack_from("<4s6H3I5H2I", central, cursor)
               comp_size, uncomp_size = values[8], values[9]
