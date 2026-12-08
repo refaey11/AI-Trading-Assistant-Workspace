@@ -13,50 +13,88 @@ permissions:
 jobs:
   extract-approved-annual-members:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout recovery branch
         uses: actions/checkout@v4
 
-      - name: Download release archives
+      - name: Download and verify official Release archives
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p recovery-input recovery-output
-          curl --fail --location --retry 3 --output recovery-input/MULTI_TF_MARKET_DATA_V1.zip "https://github.com/refaey11/AI-Trading-Assistant-Workspace/releases/download/workspace-v1/MULTI_TF_MARKET_DATA_V1.zip"
-          curl --fail --location --retry 3 --output recovery-input/GBPUSD_MARKET_STRUCTURE_ALL_TF_V1.zip "https://github.com/refaey11/AI-Trading-Assistant-Workspace/releases/download/workspace-v1/GBPUSD_MARKET_STRUCTURE_ALL_TF_V1.zip"
-          curl --fail --location --retry 3 --output recovery-input/MTF_ALIGNMENT_GBPUSD_V1.zip "https://github.com/refaey11/AI-Trading-Assistant-Workspace/releases/download/workspace-v1/MTF_ALIGNMENT_GBPUSD_V1.zip"
+          cat > recovery-input/SHA256SUMS <<'EOF'
+          5d655c82f6acc40f586784890a4159b3ca9ccbbc828298c4f41b6fdd83253a67  EURUSD_MARKET_STRUCTURE_ALL_TF_V1.zip
+          91117804bcffb66da9e8cae61b92b0a86c18b19c7007178b9d04f9bc8aaee275  GBPUSD_MARKET_STRUCTURE_ALL_TF_V1.zip
+          28f7f4c2c304b8a90cd128e4fd70bda20053bd6ba60c04b702ae1803a3625f16  MARKET_STRUCTURE_USDCAD_ALL_TF_V1.zip
+          52e9108b987e5337dbbef0847f0d43b6ddd71e20fb833da9018f69647e61003a  MARKET_STRUCTURE_USDJPY_ALL_TF_V1.zip
+          b5d55ca975fc7f8786e88be58123b1d0ac02a81823de50bb05acace0a9932d30  MARKET_STRUCTURE_XAUUSD_ALL_TF_V1.zip
+          a251c37a9b1dd46ac5cf7220c66ba3ec46fe891e522db08d012e6a5070a5f011  MTF_ALIGNMENT_EURUSD_V1.zip
+          f2149e7d3051ea0c5b205a82ae9e187b2eac292bafbac1cd2db512f0e902ed53  MTF_ALIGNMENT_GBPUSD_V1.zip
+          e25348509f53252034bbe7e46497a5feda394b02aa0f900bc23dea1566b9a341  MTF_ALIGNMENT_USDCAD_V1.zip
+          dbd0e380ad428e64a190019e8aceea0c69877ac730a42d10f09f4dacf02639ca  MTF_ALIGNMENT_USDJPY_V1.zip
+          c1318ee23b46b8de7304b9c9d3eb73648a5bcbb1705580d787505c81614d624c  MTF_ALIGNMENT_XAUUSD_V1.zip
+          EOF
+          while read -r digest filename; do
+            curl --fail --location --retry 3 --output "recovery-input/$filename" "https://github.com/refaey11/AI-Trading-Assistant-Workspace/releases/download/workspace-v1/$filename"
+          done < recovery-input/SHA256SUMS
+          (cd recovery-input && sha256sum --check SHA256SUMS)
 
       - name: Extract only explicitly annual 2016-2024 CSV members
         shell: bash
         run: |
           python - <<'PY'
-          import json, re, zipfile
-          from pathlib import Path
+          import hashlib, json, re, zipfile
+          from pathlib import Path, PurePosixPath
 
           source = Path("recovery-input")
           output = Path("recovery-output")
           output.mkdir(exist_ok=True)
           allowed = set(range(2016, 2025))
-          year_re = re.compile(r"(?<!\\d)(201[6-9]|202[0-4])(?!\\d)")
+          year_re = re.compile(r"(?<!\\d)(201[6-9]|202[0-4]|202[5-9]|20[3-9]\\d)(?!\\d)")
           manifest = {
-              "policy": "Only CSV archive members whose filenames explicitly identify one year from 2016 through 2024 are extracted. No CSV member for 2025 or later is opened, parsed, or extracted. Members without an explicit allowed year are skipped.",
+              "policy": "Only CSV members whose full archive path explicitly identifies exactly one year from 2016 through 2024 are opened and extracted. Members with 2025+, ambiguous years, or no explicit year are never opened.",
               "allowed_years": sorted(allowed),
+              "source_release": "workspace-v1",
               "archives": []
           }
 
           for archive in sorted(source.glob("*.zip")):
-              record = {"archive": archive.name, "selected_members": [], "skipped_csv_members": 0}
+              digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+              record = {
+                  "archive": archive.name,
+                  "sha256": digest,
+                  "member_inventory": [],
+                  "selected_members": [],
+                  "skipped_csv_members": []
+              }
               with zipfile.ZipFile(archive) as zf:
                   for info in zf.infolist():
-                      if info.is_dir() or not info.filename.lower().endswith(".csv"):
+                      if info.is_dir():
                           continue
-                      years = {int(y) for y in year_re.findall(Path(info.filename).name)}
+                      member = PurePosixPath(info.filename)
+                      record["member_inventory"].append({
+                          "member": info.filename,
+                          "uncompressed_bytes": info.file_size,
+                          "is_csv": info.filename.lower().endswith(".csv")
+                      })
+                      if not info.filename.lower().endswith(".csv"):
+                          continue
+                      years = {int(y) for y in year_re.findall(info.filename)}
                       if len(years) != 1 or not years.issubset(allowed):
-                          record["skipped_csv_members"] += 1
+                          record["skipped_csv_members"].append({
+                              "member": info.filename,
+                              "reason": "no_year_or_ambiguous_or_out_of_scope_year"
+                          })
+                          continue
+                      if member.is_absolute() or ".." in member.parts:
+                          record["skipped_csv_members"].append({
+                              "member": info.filename,
+                              "reason": "unsafe_archive_path"
+                          })
                           continue
                       year = next(iter(years))
-                      target = output / archive.stem / f"year={year}" / Path(info.filename).name
+                      target = output / archive.stem / f"year={year}" / Path(*member.parts)
                       target.parent.mkdir(parents=True, exist_ok=True)
                       with zf.open(info, "r") as src, target.open("wb") as dst:
                           while True:
@@ -76,19 +114,20 @@ jobs:
               json.dumps(manifest, indent=2), encoding="utf-8"
           )
           total = sum(len(x["selected_members"]) for x in manifest["archives"])
-          if total == 0:
-              raise SystemExit("No explicitly annual 2016-2024 CSV members were found; nothing was restored.")
           print(json.dumps({
               "archives": len(manifest["archives"]),
               "selected_annual_csv_members": total,
-              "skipped_csv_members": sum(x["skipped_csv_members"] for x in manifest["archives"])
+              "skipped_csv_members": sum(len(x["skipped_csv_members"]) for x in manifest["archives"]),
+              "csv_members_not_opened": sum(len(x["skipped_csv_members"]) for x in manifest["archives"])
           }, indent=2))
+          if total == 0:
+              raise SystemExit("No explicitly annual 2016-2024 CSV members were found; nothing was restored.")
           PY
 
       - name: Upload quarantined 2016-2024 recovery bundle
         uses: actions/upload-artifact@v4
         with:
-          name: recovered-release-data-2016-2024-gbpusd-v1
+          name: recovered-release-data-2016-2024-all-symbols-v1
           path: recovery-output/
           if-no-files-found: error
           retention-days: 14
