@@ -24,6 +24,7 @@ jobs:
           set -euo pipefail
           mkdir -p recovery-input recovery-output
           cat > recovery-input/SHA256SUMS <<'EOF'
+          77dfc47d235d569876b97ff8980bab715a09d1ca5fc50909c37001a11a48f729  MULTI_TF_MARKET_DATA_V1.zip
           5d655c82f6acc40f586784890a4159b3ca9ccbbc828298c4f41b6fdd83253a67  EURUSD_MARKET_STRUCTURE_ALL_TF_V1.zip
           91117804bcffb66da9e8cae61b92b0a86c18b19c7007178b9d04f9bc8aaee275  GBPUSD_MARKET_STRUCTURE_ALL_TF_V1.zip
           28f7f4c2c304b8a90cd128e4fd70bda20053bd6ba60c04b702ae1803a3625f16  MARKET_STRUCTURE_USDCAD_ALL_TF_V1.zip
@@ -91,7 +92,7 @@ jobs:
                               "reason": "no_year_or_ambiguous_or_out_of_scope_year"
                           })
                           continue
-                      if member.is_absolute() or ".." in member.parts:
+                      if member.is_absolute() or ".." in member.parts or "\\\\" in info.filename:
                           record["skipped_csv_members"].append({
                               "member": info.filename,
                               "reason": "unsafe_archive_path"
@@ -127,6 +128,14 @@ jobs:
           if total == 0:
               raise SystemExit("No explicitly annual 2016-2024 CSV members were found; nothing was restored.")
           PY
+
+      - name: Upload annual-only multi-timeframe market data
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-MULTI-TF-MARKET-DATA-2016-2024-v1
+          path: recovery-output/MULTI_TF_MARKET_DATA_V1/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload EURUSD recovery data
         uses: actions/upload-artifact@v4
