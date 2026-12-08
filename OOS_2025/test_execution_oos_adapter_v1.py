@@ -1,7 +1,7 @@
 from OOS_2025.execution_oos_adapter_v1 import build_execution_plan
 
 
-def test_long_uses_075_atr_and_2r():
+def test_long_uses_075_atr_and_canonical_3r():
     plan = build_execution_plan({
         "final_action": "BUY",
         "entry_price": 100.0,
@@ -11,9 +11,9 @@ def test_long_uses_075_atr_and_2r():
     })
     assert plan["status"] == "EXECUTABLE"
     assert plan["stop_loss"] == 98.5
-    assert plan["take_profit"] == 103.0
+    assert plan["take_profit"] == 104.5
     assert plan["sl_atr"] == 0.75
-    assert plan["tp_r"] == 2.0
+    assert plan["tp_r"] == 3.0
 
 
 def test_short_is_mirrored():
@@ -25,7 +25,7 @@ def test_short_is_mirrored():
     })
     assert plan["status"] == "EXECUTABLE"
     assert plan["stop_loss"] == 101.5
-    assert plan["take_profit"] == 97.0
+    assert plan["take_profit"] == 95.5
 
 
 def test_missing_or_failed_tiz_does_not_change_execution_eligibility():

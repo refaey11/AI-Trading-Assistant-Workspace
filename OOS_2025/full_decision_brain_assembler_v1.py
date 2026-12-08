@@ -7,11 +7,51 @@ execution adapter. TIZ is optional metadata only and cannot affect the decision.
 from __future__ import annotations
 
 from importlib import import_module
+import math
 from typing import Any, Mapping
 
 from compatibility.decision_brain_v1_handoff_adapter import assess_with_governance
 from evaluation.three_book_decision_evaluator_v1 import evaluate_three_book_decision
 from OOS_2025.execution_oos_compatibility_v1 import build_execution_plan
+
+
+CANONICAL_MIN_RR = 3.0
+RR_BOUNDARY_TOLERANCE = 1e-12
+
+
+def _finite_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _canonical_risk_contract_error(risk: Mapping[str, Any]) -> str | None:
+    if risk.get("authoritative") is not True:
+        return "RISK_NOT_AUTHORITATIVE"
+    if risk.get("risk_pass") is not True:
+        return "CANONICAL_RISK_GATE_NOT_PASS"
+    numeric_fields = ("entry_price", "atr", "stop_loss", "take_profit", "rr", "position_size")
+    invalid = [key for key in numeric_fields if not _finite_number(risk.get(key))]
+    if invalid:
+        return "CANONICAL_RISK_NUMERIC_FIELDS_INVALID:" + ",".join(invalid)
+    if float(risk["entry_price"]) <= 0 or float(risk["atr"]) <= 0 or float(risk["position_size"]) <= 0:
+        return "CANONICAL_RISK_NON_POSITIVE_INPUT"
+    direction = str(risk.get("direction") or "").upper().strip()
+    entry, stop, target = float(risk["entry_price"]), float(risk["stop_loss"]), float(risk["take_profit"])
+    if direction == "BUY" and not stop < entry < target:
+        return "CANONICAL_RISK_DIRECTIONAL_GEOMETRY_INVALID"
+    if direction == "SELL" and not target < entry < stop:
+        return "CANONICAL_RISK_DIRECTIONAL_GEOMETRY_INVALID"
+    if direction not in {"BUY", "SELL"}:
+        return "CANONICAL_RISK_DIRECTION_MISSING_OR_INVALID"
+    stop_distance = abs(entry - stop)
+    if stop_distance <= 0:
+        return "CANONICAL_RISK_STOP_DISTANCE_INVALID"
+    actual_rr = abs(target - entry) / stop_distance
+    declared_rr = float(risk["rr"])
+    if declared_rr < CANONICAL_MIN_RR - RR_BOUNDARY_TOLERANCE or actual_rr < CANONICAL_MIN_RR - RR_BOUNDARY_TOLERANCE:
+        return "CANONICAL_RR_BELOW_3R"
+    if not math.isclose(actual_rr, declared_rr, rel_tol=0.0, abs_tol=RR_BOUNDARY_TOLERANCE):
+        return "CANONICAL_RR_GEOMETRY_MISMATCH"
+    return None
 
 
 def assemble_decision_event(
@@ -56,11 +96,11 @@ def assemble_decision_event(
     if governance.get("status") != "PASS":
         return {"status": "NOT_EVALUABLE", "reason": governance.get("reason", "GOVERNANCE_GATE_NOT_PASS"), "governance": governance}
 
-    risk_pass = (
-        risk_evidence.get("risk_pass") is True
-        if "risk_pass" in risk_evidence
-        else str(risk_evidence.get("risk_status") or risk_evidence.get("status") or "").upper() == "PASS"
-    )
+    risk_contract_error = _canonical_risk_contract_error(risk_evidence)
+    if risk_contract_error:
+        return {"status": "NO_TRADE", "reason": risk_contract_error, "governance": governance,
+                "execution_plan": {"status": "NOT_EXECUTABLE", "reason": risk_contract_error}}
+    risk_pass = True
 
     decision = evaluate_three_book_decision(
         brain_assessment=governance["assessment"],
@@ -90,6 +130,16 @@ def assemble_decision_event(
     })
     if execution_plan.get("status") != "EXECUTABLE":
         return {"status": "NOT_EXECUTABLE", "decision": decision, "governance": governance, "execution_plan": execution_plan}
+    if str(risk_evidence.get("direction") or "").upper().strip() != decision["decision"]["final"]:
+        return {"status": "NO_TRADE", "reason": "RISK_DECISION_DIRECTION_MISMATCH", "decision": decision,
+                "governance": governance, "execution_plan": {"status": "NOT_EXECUTABLE", "reason": "RISK_DECISION_DIRECTION_MISMATCH"}}
+    for field in ("entry_price", "stop_loss", "take_profit", "atr"):
+        if not math.isclose(float(execution_plan[field if field != "entry_price" else "entry_price"]),
+                            float(risk_evidence["entry_price" if field == "entry_price" else field]),
+                            rel_tol=0.0, abs_tol=RR_BOUNDARY_TOLERANCE):
+            return {"status": "NOT_EXECUTABLE", "reason": "RISK_EXECUTION_GEOMETRY_MISMATCH",
+                    "decision": decision, "governance": governance,
+                    "execution_plan": {"status": "NOT_EXECUTABLE", "reason": "RISK_EXECUTION_GEOMETRY_MISMATCH"}}
 
     return {
         "status": "EXECUTABLE",

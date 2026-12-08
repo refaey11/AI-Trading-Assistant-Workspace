@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -74,10 +75,29 @@ def run(event: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("Gate 3C event must be inside 2016-2024")
 
     mtf = dict(event.get("mtf") or {})
+    brain_row = dict(event.get("brain_row") or {})
     required_mtf = {"mtf_trend_score","M5_trend_regime","M15_trend_regime","M30_trend_regime","H1_trend_regime","H4_trend_regime","D1_trend_regime"}
-    missing_mtf = sorted(k for k in required_mtf if k not in mtf or mtf[k] in (None, ""))
+    missing_mtf = sorted(k for k in required_mtf if k not in mtf or mtf[k] is None or mtf[k] == "")
     if missing_mtf:
         return {"gate3c":"BLOCKED","stage":"MTF","reason":"MISSING_MTF_FIELDS","missing":missing_mtf}
+    invalid_mtf = sorted(
+        k for k in required_mtf
+        if isinstance(mtf[k], bool) or not isinstance(mtf[k], (int, float)) or not math.isfinite(float(mtf[k]))
+    )
+    if invalid_mtf:
+        return {"gate3c":"BLOCKED","stage":"MTF","reason":"INVALID_NON_FINITE_OR_NON_NUMERIC_MTF_FIELDS","invalid":invalid_mtf}
+    missing_brain_mtf = sorted(k for k in required_mtf if k not in brain_row or brain_row[k] is None)
+    if missing_brain_mtf:
+        return {"gate3c":"BLOCKED","stage":"MTF","reason":"MISSING_BRAIN_ROW_MTF_FIELDS","missing":missing_brain_mtf}
+    invalid_brain_mtf = sorted(
+        k for k in required_mtf
+        if isinstance(brain_row[k], bool) or not isinstance(brain_row[k], (int, float)) or not math.isfinite(float(brain_row[k]))
+    )
+    if invalid_brain_mtf:
+        return {"gate3c":"BLOCKED","stage":"MTF","reason":"INVALID_BRAIN_ROW_MTF_FIELDS","invalid":invalid_brain_mtf}
+    mismatched_mtf = sorted(k for k in required_mtf if float(mtf[k]) != float(brain_row[k]))
+    if mismatched_mtf:
+        return {"gate3c":"BLOCKED","stage":"MTF","reason":"MTF_BRAIN_ROW_VALUE_MISMATCH","mismatched":mismatched_mtf}
 
     murphy = dict(event.get("murphy") or {})
     nison = dict(event.get("nison") or {})
@@ -132,7 +152,7 @@ def run(event: Mapping[str, Any]) -> dict[str, Any]:
     evidence_set_m = {rid: r for r in murphy_rows for rid in _ids([r])}
     evidence_set_n = {rid: r for r in nison_rows for rid in _ids([r])}
     result = bridge.run_full_brain_cycle(
-        row=dict(event.get("brain_row") or {}),
+        row=brain_row,
         query_as_of=ts.isoformat(),
         murphy_evidence={"status":"PASS","direction":murphy.get("direction"),"pass_rule_id":murphy.get("pass_rule_id"),
                          "directional_source_rule_id":murphy.get("directional_source_rule_id"),
