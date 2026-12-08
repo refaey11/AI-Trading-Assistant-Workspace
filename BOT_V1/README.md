@@ -8,7 +8,8 @@ This is an isolated implementation track. It does not replace the canonical Deci
 - Validate timestamps, duplicate bars, OHLC integrity, spread fields and symbol availability.
 - Export only governed 2016–2024 historical MT5 bars; reject any 2025 range or 2025 CSV in the research backtest.
 - Generate experimental signal candidates from a separately labelled baseline strategy.
-- Pass every candidate through the existing canonical Risk Engine (minimum RR 3.0).
+- Pass every candidate through the existing canonical Risk Engine (minimum RR 3.0, drawdown breaker and loss-streak risk scaling).
+- Estimate broker-valid MT5 lots from live account equity and symbol tick/volume metadata; this is a review estimate only, not an order.
 - Record decisions as JSONL for audit.
 - No order_send, no position modification, no live or demo execution.
 
@@ -42,6 +43,8 @@ The cost argument is a **price-unit equivalent**, not automatically the Exness s
 
 ## Safety
 - The package intentionally contains no MT5 order submission API.
+- Broker lot sizing fails closed when tick value/size or volume constraints are unavailable.
+- Local risk high-water mark is persisted in `state/risk_state.json`; closed-trade loss-streak updates are not automatic until a trade-monitor/ledger is implemented.
 - Missing/stale/invalid data => NO_TRADE.
 - Risk rejection => NO_TRADE.
 - The canonical Risk Engine remains authoritative; no alternate RR or sizing logic is introduced.
