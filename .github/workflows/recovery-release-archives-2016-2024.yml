@@ -24,6 +24,9 @@ jobs:
           set -euo pipefail
           mkdir -p recovery-input recovery-output
           cat > recovery-input/SHA256SUMS <<'EOF'
+          252f5dfbdbabf6e211f16a3d4dc49035f958d1c6c6c06d8a68fa4718cd108a3c  EURUSD_M1_MASTER_2016_2026_V1.zip
+          edb39db9c91dcfd2f3b5b11fa25734810d50cf501be37555d5ec9951715d8202  GBPUSD_M1_MASTER_2016_2026_V1.zip
+          8af3ad145a1502a80a0ecf0fc678bd06199fdd41e5f40280868cff7251d1f650  USDJPY_M1_MASTER_2016_2026_V1.zip
           c11b31e5cb01856a4cc758630c3a766239e9deb6badc99c1efa40279ae245e1d  USDCAD_M1_MASTER_2016_2024_V1.zip
           dd05dd0ea94bdef7f8efe77856a7a053037b397fbf3b5e3384a10514cb337618  XAUUSD_M1_MASTER_2016_2022_V1.zip
           77dfc47d235d569876b97ff8980bab715a09d1ca5fc50909c37001a11a48f729  MULTI_TF_MARKET_DATA_V1.zip
@@ -173,7 +176,10 @@ jobs:
           output.mkdir(parents=True, exist_ok=True)
           for archive_name in (
               "USDCAD_M1_MASTER_2016_2024_V1.zip",
-              "XAUUSD_M1_MASTER_2016_2022_V1.zip"
+              "XAUUSD_M1_MASTER_2016_2022_V1.zip",
+              "EURUSD_M1_MASTER_2016_2026_V1.zip",
+              "GBPUSD_M1_MASTER_2016_2026_V1.zip",
+              "USDJPY_M1_MASTER_2016_2026_V1.zip"
           ):
               archive = source / archive_name
               target_dir = output / archive.stem
@@ -269,6 +275,30 @@ jobs:
         with:
           name: m1-master-archive-metadata-only-v1
           path: recovery-output/M1_MASTER_METADATA/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload annual EURUSD M1 members if present
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-EURUSD-M1-2016-2024-v1
+          path: recovery-output/EURUSD_M1_MASTER_2016_2026_V1/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload annual GBPUSD M1 members if present
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-GBPUSD-M1-2016-2024-v1
+          path: recovery-output/GBPUSD_M1_MASTER_2016_2026_V1/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload annual USDJPY M1 members if present
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-USDJPY-M1-2016-2024-v1
+          path: recovery-output/USDJPY_M1_MASTER_2016_2026_V1/
           if-no-files-found: ignore
           retention-days: 14
 
