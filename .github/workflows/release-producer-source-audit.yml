@@ -1,0 +1,115 @@
+name: Release Producer Source Candidate Audit (No Market Data)
+
+on:
+  push:
+    branches:
+      - recovery/release-producer-source-audit-v1
+    paths:
+      - .github/workflows/release-producer-source-audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-source-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Download and verify candidate release packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p packages
+          download() {
+            local name="$1" digest="$2"
+            curl --fail --location --retry 3 \
+              "https://github.com/refaey11/AI-Trading-Assistant-Workspace/releases/download/workspace-v1/${name}" \
+              --output "packages/${name}"
+            echo "${digest}  packages/${name}" | sha256sum --check -
+          }
+          download "AI_Trading_Assistant_MARKET_STATE_READER_V1.zip" "a0df828825b883ff5ab0e2265c2623a1c4f477cd10bc5f44b2ff8174360aa342"
+          download "AI_Trading_Assistant_MULTI_TIMEFRAME_READER_V1.zip" "ccacd431511f711610664848379fdcefa80bea32331a8b5e19f8a07aae92cbe4"
+          download "AI_Trading_Assistant_REGIME_V2_SCORE.zip" "6d5738883c11cc980c8026db012380c6680d3e76256538a8d03453fa71aed407"
+          download "FEATURE_ENGINEERING_V1_HIGHER_TF.zip" "799af13a77fb2234f2a3cee442103a8484f3a7eb925b6a37f28e937e24ef3cce"
+          download "FEATURE_ENGINEERING_V2.zip" "c59d7145cf8766389244dc02c19c5d9dcdc429f7f80febe420f35bcfa900650a"
+          download "AI_Trading_Assistant_3_BOOK_INTEGRATION_V1.zip" "31ad1d22a2d9ed3c897fece30da4da5934955114302226b20177cac0a1a45509"
+          download "AI_Trading_Assistant_API_V1.zip" "23e760c87ce850b2c16b3a0148917e58c8c7703575b025f274c32d36b0e352e9"
+          download "AI_Trading_Assistant_CORE_V1.zip" "e673c3014d1012509342e4fcae6e8da971bcee6754ca913e39caccf156e300e5"
+          download "AI_Trading_Assistant_FULL_PROJECT_V1.zip" "f3f2b2452970a9a2afc13943a70f6c319bb0d14dc5cbd37a24d1cb184556ae26"
+          download "AI_Trading_Assistant_N8N_INTEGRATION_V1.zip" "2503909075f478eb7debcadb5a6c0cc471e46b7ec110fb59836649177110a2df"
+          download "AI_Trading_Assistant_PC_READY_V1.zip" "89e24342a9e50c48a68f1569dec2fda7c1af1ea7fde0bfd57c9748ba493f3096"
+
+      - name: Inventory packages and extract source/documentation only
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, pathlib, re, zipfile
+          root = pathlib.Path("packages")
+          out = pathlib.Path("source-candidates")
+          out.mkdir(exist_ok=True)
+          inventory = {"policy": {
+              "raw_csv_and_market_data_members_opened": False,
+              "binary_model_or_database_members_opened": False,
+              "notebook_outputs_extracted": False,
+              "allowed_year_scope": "source/code inspection only; no market data extracted or used",
+              "extraction": "source, documentation, and explicitly named contract/config/spec metadata only"
+          }, "archives": []}
+          allowed = {".py", ".md", ".txt", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".sh", ".ps1", ".js"}
+          json_name = re.compile(r"(contract|schema|config|spec|manifest|metadata)", re.I)
+          for archive in sorted(root.glob("*.zip")):
+              record = {"archive": archive.name, "members": [], "extracted": []}
+              with zipfile.ZipFile(archive) as zf:
+                  for info in zf.infolist():
+                      name = info.filename
+                      p = pathlib.PurePosixPath(name)
+                      safe = not p.is_absolute() and ".." not in p.parts
+                      record["members"].append({"path": name, "bytes": info.file_size, "safe_path": safe})
+                      if not safe or info.is_dir():
+                          continue
+                      suffix = p.suffix.lower()
+                      take = suffix in allowed or (suffix == ".json" and (json_name.search(p.name) or p.name.lower() == "readme.json"))
+                      if suffix == ".ipynb":
+                          # Read notebook JSON but export cell source only; never export cell outputs.
+                          try:
+                              nb = json.loads(zf.read(info))
+                              parts = []
+                              for i, cell in enumerate(nb.get("cells", [])):
+                                  src = cell.get("source", [])
+                                  if isinstance(src, list): src = "".join(src)
+                                  if cell.get("cell_type") == "code":
+                                      parts.append(f"\n# Notebook code cell {i}\n" + src)
+                                  elif cell.get("cell_type") == "markdown":
+                                      parts.append(f"\n# Notebook markdown cell {i}\n" + src)
+                              if parts:
+                                  safe_parts = [re.sub(r'["/:<>|*?\r\n]', "_", part) for part in p.parts]
+                                  target = out / archive.stem / pathlib.Path(*safe_parts[:-1]) / (safe_parts[-1] + ".cells.txt")
+                                  target.parent.mkdir(parents=True, exist_ok=True)
+                                  target.write_text("\n".join(parts), encoding="utf-8")
+                                  record["extracted"].append(str(target))
+                          except Exception as e:
+                              record.setdefault("notebook_errors", []).append({"path": name, "error": str(e)})
+                          continue
+                      if take:
+                          data = zf.read(info)
+                          safe_parts = [re.sub(r'["/:<>|*?\r\n]', "_", part) for part in p.parts]
+                          target = out / archive.stem / pathlib.Path(*safe_parts)
+                          target.parent.mkdir(parents=True, exist_ok=True)
+                          target.write_bytes(data)
+                          record["extracted"].append(str(target))
+              inventory["archives"].append(record)
+          (out / "SOURCE_CANDIDATE_INVENTORY.json").write_text(json.dumps(inventory, indent=2), encoding="utf-8")
+          print(json.dumps({
+              "archives": len(inventory["archives"]),
+              "member_count": sum(len(a["members"]) for a in inventory["archives"]),
+              "extracted_count": sum(len(a["extracted"]) for a in inventory["archives"]),
+              "extracted_files": [p for a in inventory["archives"] for p in a["extracted"]]
+          }, indent=2))
+          PY
+
+      - name: Upload source-only candidate artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-producer-source-candidates-v1
+          path: source-candidates/
+          if-no-files-found: error
+          retention-days: 14
