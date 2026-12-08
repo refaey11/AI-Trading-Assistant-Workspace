@@ -19,6 +19,11 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from compatibility.market_state_contract_adapter_v1 import normalize_market_state
+from compatibility.dynamic_mtf_event_input_adapter_v1 import (
+    evidence_for_event,
+    normalize_dynamic_mtf_records,
+)
+from compatibility.dynamic_mtf_runtime_resolver_v1 import resolve_mtf_event
 from market_pipeline.development_source_manifest_gate_v1 import validate_development_window_source
 from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
 from market_pipeline.knowledge_alignment_gate_v1 import (
@@ -135,6 +140,9 @@ def run(args) -> dict[str, Any]:
         ("historical_outcome", args.historical_outcome),
     ):
         validate_development_window_source(source_path, source_label)
+    dynamic_mtf_path = getattr(args, "dynamic_mtf", None)
+    if dynamic_mtf_path is not None:
+        validate_development_window_source(dynamic_mtf_path, "dynamic_mtf")
 
     bars = read_csv(args.h1, {"timestamp", "open", "high", "low", "close"})
     bars = bars[(bars.timestamp.dt.year >= 2016) & (bars.timestamp.dt.year <= 2024)].copy()
@@ -166,6 +174,27 @@ def run(args) -> dict[str, Any]:
     nison = read_csv(args.nison, {"timestamp", "status", "direction", "rule_id"}, chunksize=400000, deduplicate_timestamp=False)
     hc = read_csv(args.historical_context, {"timestamp", "context_signature"})
     ho = read_csv(args.historical_outcome, {"timestamp", "context_signature"})
+
+    dynamic_mtf_index = {}
+    if dynamic_mtf_path is not None:
+        dynamic_mtf = pd.read_csv(dynamic_mtf_path, low_memory=False)
+        dynamic_required = {
+            "event_timestamp", "available_at", "timeframe", "context_complete",
+            "structure_complete", "setup_complete", "confirmation_complete",
+            "contradicted", "risk_feasible", "alignment_state",
+        }
+        missing_dynamic = sorted(dynamic_required - set(dynamic_mtf.columns))
+        if missing_dynamic:
+            raise ValueError(f"DYNAMIC_MTF_REQUIRED_FIELDS_MISSING:{missing_dynamic}")
+        for timestamp_field in ("event_timestamp", "available_at"):
+            dynamic_mtf[timestamp_field] = pd.to_datetime(
+                dynamic_mtf[timestamp_field], utc=True, errors="coerce", format="mixed"
+            )
+            if dynamic_mtf[timestamp_field].isna().any():
+                raise ValueError(f"DYNAMIC_MTF_INVALID_TIMESTAMP:{timestamp_field}")
+        dynamic_mtf_index = normalize_dynamic_mtf_records(
+            dynamic_mtf.to_dict(orient="records")
+        )
 
     allow = json.loads(ALLOWLIST.read_text(encoding="utf-8"))
     murphy_allowed = set(allow["verified_runtime"]["MURPHY"])
@@ -222,6 +251,9 @@ def run(args) -> dict[str, Any]:
             murphy_dir, nison_pass_directions, nison_fail_directions
         )
         nison_contradiction = alignment == "NISON_CONTRADICTION"
+        dynamic_mtf_result = resolve_mtf_event(
+            timeframe_evidence=evidence_for_event(dynamic_mtf_index, ts)
+        )
         evidence_bundle = {
             "h1": {"status": "CONNECTED", "timestamp": ts.isoformat()},
             "market_state": {
@@ -237,8 +269,16 @@ def run(args) -> dict[str, Any]:
             },
             "market_structure": {"status": "CONNECTED_OR_UNRESOLVED", "direction": None},
             "dynamic_mtf": {
-                "status": "NOT_EVALUABLE",
-                "reason": "EVENT_LEVEL_ROLE_RESOLUTION_NOT_CONNECTED",
+                "status": dynamic_mtf_result.status,
+                "alignment_state": dynamic_mtf_result.alignment_state,
+                "selected_execution_timeframe": dynamic_mtf_result.selected_execution_timeframe,
+                "context_timeframes_used": list(dynamic_mtf_result.context_timeframes_used),
+                "confirmation_timeframes_used": list(dynamic_mtf_result.confirmation_timeframes_used),
+                "setup_timeframe": dynamic_mtf_result.setup_timeframe,
+                "macro_timeframe": dynamic_mtf_result.macro_timeframe,
+                "selection_reasons": list(dynamic_mtf_result.selection_reasons),
+                "rejected_candidate_reasons": list(dynamic_mtf_result.rejected_candidate_reasons),
+                "evidence_trace": list(dynamic_mtf_result.evidence_trace),
                 "final_trade_decision": None,
             },
             "murphy": {"status": "CONNECTED", "direction": murphy_dir, "rule_ids": row.get("murphy_rule_ids")},
@@ -286,9 +326,10 @@ def run(args) -> dict[str, Any]:
             permission_reasons.append("Market State source contract is not evaluable.")
         if row.get("mtf_input_status") != "PASS":
             permission_reasons.append("Source-backed MTF features are unavailable for this event.")
-        # The Dynamic MTF event resolver exists as a standalone contract, but this
-        # canonical runner does not yet receive its auditable per-event outputs.
-        permission_reasons.append("Dynamic MTF event-level resolution is not connected.")
+        if dynamic_mtf_result.status != "PASS":
+            permission_reasons.append("Dynamic MTF event-level evidence is not evaluable.")
+        if dynamic_mtf_result.alignment_state != "ALIGNED":
+            permission_reasons.append("Dynamic MTF alignment is not explicitly ALIGNED.")
         trade_allowed = trade_permission_gate(
             risk_pass=risk_status == "PASS",
             handoff_abstain=h["gates"]["abstain"],
@@ -305,7 +346,14 @@ def run(args) -> dict[str, Any]:
             "nison_contradiction": nison_contradiction,
             "market_state_status": row.get("market_state_status", "NOT_EVALUABLE"),
             "mtf_input_status": row.get("mtf_input_status", "NOT_EVALUABLE"),
-            "dynamic_mtf_status": "NOT_EVALUABLE",
+            "dynamic_mtf_status": dynamic_mtf_result.status,
+            "dynamic_mtf_alignment": dynamic_mtf_result.alignment_state,
+            "dynamic_mtf_execution_timeframe": dynamic_mtf_result.selected_execution_timeframe,
+            "dynamic_mtf_roles": {
+                "macro": dynamic_mtf_result.macro_timeframe,
+                "setup": dynamic_mtf_result.setup_timeframe,
+                "execution": dynamic_mtf_result.selected_execution_timeframe,
+            },
             "historical_context_asof": pd.notna(row.get("historical_context_signature")),
             "historical_outcome_asof": pd.notna(row.get("historical_outcome_signature")),
             "similarity_status": sim_meta["status"],
@@ -334,6 +382,12 @@ def run(args) -> dict[str, Any]:
         "nison_observed_rule_count": len(nison_ids),
         "similarity": sim_meta,
         "retrieval": ret_meta,
+        "dynamic_mtf": {
+            "status": "CONNECTED" if dynamic_mtf_path is not None else "NOT_SUPPLIED",
+            "source_path": str(dynamic_mtf_path) if dynamic_mtf_path is not None else None,
+            "event_resolver": "EXISTING_RESOLVER_V1",
+            "direction_generated": False,
+        },
         "tiz": {"status": "NOT_EVALUABLE", "hardcoded_pass": False, "boundary": tiz_boundary["status"]},
         "risk": {"hardcoded_pass": False, "synthetic_sl_tp": False, "real_upstream_inputs_required": True},
         "decision_brain_v1_source_unchanged": True,
@@ -349,6 +403,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     for name in ("h1", "market", "mtf", "murphy", "nison", "historical-context", "historical-outcome", "similarity", "retrieval", "output-dir"):
         p.add_argument("--" + name, required=True, type=Path)
+    p.add_argument("--dynamic-mtf", required=False, type=Path)
     run(p.parse_args())
 
 
