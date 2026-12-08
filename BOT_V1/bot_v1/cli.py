@@ -25,6 +25,8 @@ def main() -> int:
     feed = MT5ReadOnlyFeed()
     try:
         account = feed.connect()
+        equity = args.equity if args.equity is not None else account.get("equity", 0.0)
+        state = RiskStateStore(args.risk_state).load(equity) if equity > 0 else None
         snapshot = feed.fetch_completed_bars(args.symbol, args.timeframe, args.bars)
         candidate = generate_candidate(snapshot.bars, args.symbol, args.timeframe)
         decision = {
@@ -38,22 +40,20 @@ def main() -> int:
             "reason": "NO_STRATEGY_CANDIDATE",
             "candidate": None,
             "risk": None,
+            "risk_state": ({
+                "peak_equity": state["peak_equity"],
+                "prior_loss_streak": state["prior_loss_streak"],
+            } if state is not None else None),
         }
         if candidate is not None:
             decision["candidate"] = candidate.__dict__
-            equity = args.equity if args.equity is not None else account.get("equity", 0.0)
-            if equity <= 0:
+            if equity <= 0 or state is None:
                 decision["reason"] = "ACCOUNT_EQUITY_UNAVAILABLE"
             else:
-                state = RiskStateStore(args.risk_state).load(equity)
                 risk = evaluate_candidate(
                     candidate, equity=equity, peak_equity=state["peak_equity"],
                     prior_loss_streak=state["prior_loss_streak"],
                 )
-                decision["risk_state"] = {
-                    "peak_equity": state["peak_equity"],
-                    "prior_loss_streak": state["prior_loss_streak"],
-                }
                 decision["risk"] = risk
                 decision["status"] = "NO_TRADE"
                 decision["reason"] = risk["reason"]
