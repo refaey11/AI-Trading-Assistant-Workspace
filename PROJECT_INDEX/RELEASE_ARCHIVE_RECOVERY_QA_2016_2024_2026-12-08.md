@@ -82,6 +82,29 @@ Raw-file QA (2,474,426 rows; 8 columns):
 - 2,792 M5 buckets contain fewer than five M1 rows; incomplete groups are preserved.
 - The source column identifies `HistData_2016_2022`. This establishes timestamp/bar-index parity only, not proof that HistData was the original feature producer's authoritative source. No XAUUSD M1 master is available here for 2023–2024.
 
+## Annual HistData M1 candidate recovery — 2016–2019
+
+Twenty year-bounded annual Release archives were SHA256-verified and extracted: one candidate file per symbol/year for EURUSD, GBPUSD, USDCAD, USDJPY and XAUUSD (2016–2019). These are quarantined historical-source candidates, not a replacement for TitanFX 2020–2024 data.
+
+| Symbol | M1 rows (2016–2019) | M5 timestamp parity |
+|---|---:|---:|
+| EURUSD | 1,489,451 | 4/4 years exact |
+| GBPUSD | 1,488,341 | 4/4 years exact |
+| USDCAD | 1,476,184 | 4/4 years exact |
+| USDJPY | 1,488,100 | 4/4 years exact |
+| XAUUSD | 1,412,241 | 4/4 years exact |
+
+Across all 20 annual files:
+
+- All timestamps parse and all OHLC rows pass the high/low consistency checks.
+- All volume values are zero.
+- Each symbol's 2019 file has 60 duplicate timestamp keys (120 duplicate rows); the duplicated OHLC records are identical. The 2016–2018 files have no duplicate timestamps.
+- After grouping M1 timestamps into 5-minute buckets, all 20 yearly timestamp sequences match the corresponding M5 Market Structure timestamps exactly. This is time-index parity, not OHLC feature parity.
+- The M1 master files for USDCAD (2016–2024) and XAUUSD (2016–2022) were also compared against the annual candidate source for 2016–2019: after removing the 60 identical duplicate timestamp rows in each 2019 annual file, timestamps and all OHLC values match exactly for all eight symbol/year comparisons (USDCAD 4/4, XAUUSD 4/4). This confirms the HistData candidate files are the historical input lineage represented in those two master files.
+- For EURUSD, GBPUSD and USDJPY, the mixed 2016–2026 master CSVs remain unopened, so direct raw M1-to-master OHLC parity is not claimed. Their README metadata describes legacy historical 2016–2019 data merged with TitanFX 2020–2026, but exact provider identity for these annual candidate ZIPs is not independently proven by raw master comparison.
+
+The annual candidates are useful for historical OHLC/time-index QA only. Their zero volume makes them unusable for Volume Confirmation. Duplicate timestamps must remain explicitly handled; no rows are silently deduplicated in the preserved candidate artifacts.
+
 ## Separate MULTI_TF_MARKET_DATA archive — metadata-only result
 
 The Release asset `MULTI_TF_MARKET_DATA_V1.zip` was SHA256-verified (`77dfc47d235d569876b97ff8980bab715a09d1ca5fc50909c37001a11a48f729`). Its ZIP inventory contains 30 market-data CSV members with names such as `<SYMBOL>_<TIMEFRAME>.csv`, with no explicit year in their paths. All 30 raw CSV members were skipped and never opened.
