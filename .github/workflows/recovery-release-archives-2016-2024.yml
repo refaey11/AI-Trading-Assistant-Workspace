@@ -92,7 +92,7 @@ jobs:
                               "reason": "no_year_or_ambiguous_or_out_of_scope_year"
                           })
                           continue
-                      if member.is_absolute() or ".." in member.parts or "\\\\" in info.filename:
+                      if member.is_absolute() or ".." in member.parts or "\\" in info.filename:
                           record["skipped_csv_members"].append({
                               "member": info.filename,
                               "reason": "unsafe_archive_path"
