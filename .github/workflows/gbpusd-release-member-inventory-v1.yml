@@ -1,0 +1,202 @@
+name: GBPUSD Release Archive Member Inventory (Metadata Only)
+
+on:
+  pull_request:
+    branches:
+      - current-stack-dev-backtest-2016-2024-v3
+    paths:
+      - ".github/workflows/gbpusd-release-member-inventory-v1.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download only explicitly year-bounded pre-2025 Release archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/gbpusd-inventory
+          download_verify() {
+            local name="$1"
+            local digest="$2"
+            local url="https://github.com/refaey11/AI-Trading-Assistant-Workspace/releases/download/workspace-v1/${name}"
+            curl --fail --location --silent --show-error "$url" -o "/tmp/gbpusd-inventory/${name}"
+            echo "${digest}  /tmp/gbpusd-inventory/${name}" | sha256sum --check -
+          }
+          download_verify "GBPUSD_2016_2018_VALIDATED.zip" "7f271215348a68cf26ceb24c1eab715e726e3d11af21f368583828d30f6ce20b"
+          download_verify "HISTDATA_COM_MT_GBPUSD_M12016.zip" "f9cc08e01cb7d4bc65fbcb8783b6bca6b57d7ab5891c4b2899c39514a82cd326"
+          download_verify "HISTDATA_COM_ASCII_GBPUSD_M12017.zip" "e5ba3800e37fae0e326dbaa234952ca04e8f378c08b036530a2811206110c10b"
+          download_verify "HISTDATA_COM_MT_GBPUSD_M12017.zip" "39758f62fdd7c9760950541fa119c0bac2f0a0c3eb1645b9e71ac1034844aabe"
+          download_verify "HISTDATA_COM_MT_GBPUSD_M12018.zip" "a1c66aca1aeec78e60c9aba633953f28c268b209015e786d7bef705ab59d03a1"
+          download_verify "HISTDATA_COM_ASCII_GBPUSD_M12019.zip" "bc6d390e539d267fcd7856851db463fc098de5d7f7d732ddca75604f4a259bf2"
+          download_verify "HISTDATA_COM_MT_GBPUSD_M12019.zip" "1f0b275f21fba5cdc230a6a436aceaf039b11139b16e22814ad2b18dfc2c3bda"
+          download_verify "HISTDATA_COM_MT_GBPUSD_M12021.zip" "3a4c2f5ac875f20bbee6891370a6a85163f2f1d76ddfe0b3dcaa704e8b83e07c"
+          download_verify "HISTDATA_COM_MT_GBPUSD_M12022.zip" "dc8848671a1c3b757aa9fcc9e81c8b94f9f950badf8aeb751d516ec239c95cfa"
+          download_verify "HISTDATA_COM_MT_GBPUSD_M12023.zip" "a15a061d5f6f58fa9119ca9f134bab5203c554a84d1f0adf43aa7f633eec347f"
+          download_verify "HISTDATA_COM_MT_GBPUSD_M12024.zip" "323137222c00e071e706863ab587234dbc6ba305ffbf6d01e0f36a468347f68e"
+      - name: Inspect ZIP central-directory metadata only
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import json, re
+          root = Path('/tmp/gbpusd-inventory')
+          result = {
+              "scope": "GBPUSD Release archives explicitly bounded to 2016-2018 and annual M1 2016-2019, 2021-2024",
+              "inspection": "ZIP central-directory metadata only; no member bytes read or extracted",
+              "archives": [],
+          }
+          for archive in sorted(root.glob('*.zip')):
+              rows = []
+              with ZipFile(archive) as zf:
+                  for info in zf.infolist():
+                      name = info.filename
+                      years = sorted(set(re.findall(r'(?<!\d)(?:201[6-9]|202[0-4])(?!\d)', name)))
+                      has_2025_plus = bool(re.search(r'(?<!\d)202[5-9](?!\d)|(?<!\d)20[3-9]\d(?!\d)', name))
+                      unsafe = name.startswith('/') or '..' in Path(name).parts or '\\' in name
+                      rows.append({
+                          "member": name,
+                          "uncompressed_size": info.file_size,
+                          "compressed_size": info.compress_size,
+                          "explicit_allowed_year_tokens": years,
+                          "has_2025_or_later_token": has_2025_plus,
+                          "unsafe_path": unsafe,
+                      })
+              result["archives"].append({
+                  "archive": archive.name,
+                  "members": rows,
+                  "member_count": len(rows),
+                  "metadata_only": True,
+              })
+          out = Path('/tmp/gbpusd-inventory/member-inventory.json')
+          out.write_text(json.dumps(result, indent=2), encoding='utf-8')
+          print(json.dumps(result, indent=2))
+          PY
+      - name: Inspect GBPUSD evidence archive central directory by HTTP byte ranges only
+        env:
+          EVIDENCE_URL: https://github.com/refaey11/AI-Trading-Assistant-Workspace/releases/download/workspace-v1/EVIDENCE_GBPUSD_V1.zip
+          EVIDENCE_SIZE: "50214607"
+        run: |
+          python - <<'PY'
+          import json, os, struct, urllib.request
+          url = os.environ["EVIDENCE_URL"]
+          size = int(os.environ["EVIDENCE_SIZE"])
+
+          def get_range(start, end):
+              req = urllib.request.Request(url, headers={"Range": f"bytes={start}-{end}"})
+              with urllib.request.urlopen(req, timeout=60) as response:
+                  data = response.read()
+                  content_range = response.headers.get("Content-Range", "")
+                  if response.status != 206 or not content_range.startswith(f"bytes {start}-{end}/"):
+                      raise SystemExit(f"RANGE_NOT_HONORED: status={response.status} content_range={content_range}")
+                  return data
+
+          tail_start = max(0, size - 65557)
+          tail = get_range(tail_start, size - 1)
+          eocd_sig = b"PK\x05\x06"
+          pos = tail.rfind(eocd_sig)
+          if pos < 0 or len(tail) - pos < 22:
+              raise SystemExit("ZIP_EOCD_NOT_FOUND_IN_TAIL")
+          eocd = struct.unpack_from("<4s4H2LH", tail, pos)
+          entries = eocd[4]
+          cd_size = eocd[5]
+          cd_offset = eocd[6]
+          if cd_size == 0xFFFFFFFF or cd_offset == 0xFFFFFFFF:
+              locator_pos = pos - 20
+              if locator_pos < 0 or tail[locator_pos:locator_pos+4] != b"PK\x06\x07":
+                  raise SystemExit("ZIP64_LOCATOR_NOT_FOUND")
+              _, _, zip64_offset, _ = struct.unpack_from("<4sLQL", tail, locator_pos)
+              z64 = get_range(zip64_offset, zip64_offset + 55)
+              if z64[:4] != b"PK\x06\x06":
+                  raise SystemExit("ZIP64_EOCD_NOT_FOUND")
+              z = struct.unpack_from("<4sQ2H2I4Q", z64, 0)
+              entries, cd_size, cd_offset = z[7], z[8], z[9]
+          central = get_range(cd_offset, cd_offset + cd_size - 1)
+          result = {
+              "archive": "EVIDENCE_GBPUSD_V1.zip",
+              "archive_size": size,
+              "method": "HTTP Range requests for ZIP tail and central-directory bytes only",
+              "member_payload_bytes_requested": 0,
+              "central_directory_entries": [],
+          }
+          cursor = 0
+          while cursor < len(central):
+              if central[cursor:cursor+4] != b"PK\x01\x02":
+                  raise SystemExit(f"CENTRAL_DIRECTORY_PARSE_ERROR_AT_{cursor}")
+              values = struct.unpack_from("<4s6H3I5H2I", central, cursor)
+              comp_size, uncomp_size = values[8], values[9]
+              name_len, extra_len, comment_len = values[10], values[11], values[12]
+              name_start = cursor + 46
+              raw_name = central[name_start:name_start+name_len]
+              flags = values[3]
+              name = raw_name.decode("utf-8" if flags & 0x800 else "cp437", errors="replace")
+              result["central_directory_entries"].append({
+                  "member": name,
+                  "compressed_size": comp_size,
+                  "uncompressed_size": uncomp_size,
+                  "compression_method": values[4],
+                  "crc32": values[7],
+                  "local_header_offset": values[16],
+                  "flags": flags,
+              })
+              cursor = name_start + name_len + extra_len + comment_len
+          if len(result["central_directory_entries"]) != entries:
+              raise SystemExit(f"ENTRY_COUNT_MISMATCH expected={entries} parsed={len(result['central_directory_entries'])}")
+          readme = next((x for x in result["central_directory_entries"] if x["member"] == "README.json"), None)
+          if readme is None:
+              raise SystemExit("README_JSON_NOT_FOUND")
+          local_offset = readme["local_header_offset"]
+          local_header = get_range(local_offset, local_offset + 29)
+          if local_header[:4] != b"PK\x03\x04":
+              raise SystemExit("README_LOCAL_HEADER_INVALID")
+          local = struct.unpack_from("<4s5H3I2H", local_header, 0)
+          name_len, extra_len = local[9], local[10]
+          data_start = local_offset + 30 + name_len + extra_len
+          compressed_readme = get_range(data_start, data_start + readme["compressed_size"] - 1)
+          if readme["compression_method"] == 0:
+              readme_bytes = compressed_readme
+          elif readme["compression_method"] == 8:
+              import zlib
+              readme_bytes = zlib.decompress(compressed_readme, -15)
+          else:
+              raise SystemExit(f"README_COMPRESSION_UNSUPPORTED_{readme['compression_method']}")
+          result["readme_metadata"] = json.loads(readme_bytes.decode("utf-8"))
+          result["readme_read_scope"] = "README.json only; no CSV or market-data member bytes requested"
+          summary = next((x for x in result["central_directory_entries"] if x["member"] == "SUMMARY.csv"), None)
+          if summary is not None:
+              local_offset = summary["local_header_offset"]
+              local_header = get_range(local_offset, local_offset + 29)
+              if local_header[:4] != b"PK\x03\x04":
+                  raise SystemExit("SUMMARY_LOCAL_HEADER_INVALID")
+              local = struct.unpack_from("<4s5H3I2H", local_header, 0)
+              name_len, extra_len = local[9], local[10]
+              data_start = local_offset + 30 + name_len + extra_len
+              compressed_summary = get_range(data_start, data_start + summary["compressed_size"] - 1)
+              if summary["compression_method"] == 0:
+                  summary_bytes = compressed_summary
+              elif summary["compression_method"] == 8:
+                  import zlib
+                  summary_bytes = zlib.decompress(compressed_summary, -15)
+              else:
+                  raise SystemExit(f"SUMMARY_COMPRESSION_UNSUPPORTED_{summary['compression_method']}")
+              result["summary_metadata"] = summary_bytes.decode("utf-8", errors="replace")
+              result["summary_read_scope"] = "SUMMARY.csv only; no OHLC/market-data member bytes requested"
+          path = "/tmp/gbpusd-inventory/evidence-gbpusd-central-directory.json"
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(result, f, indent=2)
+          print(json.dumps(result, indent=2))
+          PY
+      - name: Upload metadata inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: gbpusd-release-member-inventory-metadata-only
+          path: /tmp/gbpusd-inventory/*.json
+          if-no-files-found: error
