@@ -41,6 +41,12 @@ python -m bot_v1.backtest_cli --csv data/EURUSD_H1_2016_2024.csv --symbol EURUSD
 ```
 The cost argument is a **price-unit equivalent**, not automatically the Exness spread/commission. It must be calibrated from the actual symbol contract and broker fee schedule before interpreting performance. The backtest enters on the next bar open and resolves same-bar stop/target ambiguity against the strategy.
 
+## Annual walk-forward (frozen rules)
+```powershell
+python -m bot_v1.walk_forward_cli --csv data/EURUSD_H1_2016_2024.csv --symbol EURUSD --timeframe H1 --round-trip-cost-price 0.00020 --first-test-year 2018 --last-test-year 2024 --output reports/EURUSD_H1_walk_forward.json
+```
+This is an expanding-history evaluation: each calendar test year uses prior bars for indicator warm-up, while candidate entries are gated to that test year. Strategy parameters are not optimized. Each annual fold resets to the same starting equity; annual returns are not compounded. The report is research-only and cannot prove profitability without verified broker costs, source QA, adequate trade counts, and independent review.
+
 ## Safety
 - The package intentionally contains no MT5 order submission API.
 - Broker lot sizing fails closed when tick value/size or volume constraints are unavailable.
