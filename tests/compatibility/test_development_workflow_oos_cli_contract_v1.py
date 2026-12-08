@@ -19,6 +19,13 @@ def _runner_cli_options(source: str) -> set[str]:
     tree = ast.parse(source)
     options: set[str] = set()
     for node in ast.walk(tree):
+        if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
+            if node.target.id == "n" and isinstance(node.iter, ast.List):
+                options.update(
+                    "--" + item.value
+                    for item in node.iter.elts
+                    if isinstance(item, ast.Constant) and isinstance(item.value, str)
+                )
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
         if node.func.attr != "add_argument" or not node.args:
@@ -28,7 +35,6 @@ def _runner_cli_options(source: str) -> set[str]:
             if first.value.startswith("--"):
                 options.add(first.value)
     return options
-
 
 def _workflow_runner_command(source: str) -> str:
     match = re.search(
