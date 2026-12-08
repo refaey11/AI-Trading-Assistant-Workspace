@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_DOWN
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from typing import Any
+import math
 
 
 def calculate_volume_lots(
@@ -12,7 +13,7 @@ def calculate_volume_lots(
     stop_loss: float,
     symbol_info: Any,
 ) -> dict:
-    """Convert canonical risk budget to broker-valid MT5 lots using symbol metadata."""
+    """Convert canonical risk budget to broker-valid MT5 lots using decimal-safe arithmetic."""
     values = {
         "equity": equity,
         "risk_percent": risk_percent,
@@ -29,41 +30,56 @@ def calculate_volume_lots(
     values["trade_tick_value"] = tick_value
     if any(v is None for v in values.values()):
         return {"valid": False, "lots": None, "reason": "MISSING_SYMBOL_CONTRACT_METADATA"}
-    if equity <= 0 or not 0 < risk_percent <= 0.015 or entry <= 0:
+
+    try:
+        numeric_values = {key: Decimal(str(value)) for key, value in values.items()}
+    except (InvalidOperation, ValueError, TypeError):
+        return {"valid": False, "lots": None, "reason": "INVALID_RISK_OR_SYMBOL_METADATA"}
+    if any(not value.is_finite() for value in numeric_values.values()):
+        return {"valid": False, "lots": None, "reason": "INVALID_RISK_OR_SYMBOL_METADATA"}
+
+    equity_d = numeric_values["equity"]
+    risk_percent_d = numeric_values["risk_percent"]
+    entry_d = numeric_values["entry"]
+    stop_d = numeric_values["stop_loss"]
+    tick_size_d = numeric_values["trade_tick_size"]
+    tick_value_d = numeric_values["trade_tick_value"]
+    volume_min_d = numeric_values["volume_min"]
+    volume_max_d = numeric_values["volume_max"]
+    volume_step_d = numeric_values["volume_step"]
+
+    if equity_d <= 0 or not Decimal("0") < risk_percent_d <= Decimal("0.015") or entry_d <= 0:
         return {"valid": False, "lots": None, "reason": "INVALID_RISK_INPUT"}
-    tick_size = float(values["trade_tick_size"])
-    tick_value = float(tick_value)
-    volume_min = float(values["volume_min"])
-    volume_max = float(values["volume_max"])
-    volume_step = float(values["volume_step"])
-    stop_distance = abs(entry - stop_loss)
-    if min(tick_size, tick_value, volume_min, volume_max, volume_step, stop_distance) <= 0:
+    stop_distance_d = abs(entry_d - stop_d)
+    if min(tick_size_d, tick_value_d, volume_min_d, volume_max_d, volume_step_d, stop_distance_d) <= 0:
+        return {"valid": False, "lots": None, "reason": "INVALID_SYMBOL_CONTRACT_METADATA"}
+    if volume_max_d < volume_min_d:
         return {"valid": False, "lots": None, "reason": "INVALID_SYMBOL_CONTRACT_METADATA"}
 
-    risk_cash = equity * risk_percent
-    loss_per_lot = (stop_distance / tick_size) * tick_value
-    raw_lots = risk_cash / loss_per_lot
-    step = Decimal(str(volume_step))
-    rounded = (Decimal(str(raw_lots)) / step).to_integral_value(rounding=ROUND_DOWN) * step
-    max_aligned = (Decimal(str(volume_max)) / step).to_integral_value(rounding=ROUND_DOWN) * step
-    lots = float(min(rounded, max_aligned))
-    if lots < volume_min:
+    risk_cash_d = equity_d * risk_percent_d
+    loss_per_lot_d = (stop_distance_d / tick_size_d) * tick_value_d
+    raw_lots_d = risk_cash_d / loss_per_lot_d
+    rounded_d = (raw_lots_d / volume_step_d).to_integral_value(rounding=ROUND_DOWN) * volume_step_d
+    max_aligned_d = (volume_max_d / volume_step_d).to_integral_value(rounding=ROUND_DOWN) * volume_step_d
+    lots_d = min(rounded_d, max_aligned_d)
+    if lots_d < volume_min_d:
         return {
             "valid": False, "lots": None, "reason": "RISK_BUDGET_BELOW_MINIMUM_VOLUME",
-            "risk_cash": risk_cash, "raw_lots": raw_lots, "minimum_lots": volume_min,
+            "risk_cash": float(risk_cash_d), "raw_lots": float(raw_lots_d),
+            "minimum_lots": float(volume_min_d),
         }
-    lots = min(lots, volume_max)
-    estimated_loss = lots * loss_per_lot
+
+    estimated_loss_d = lots_d * loss_per_lot_d
     return {
         "valid": True,
-        "lots": lots,
+        "lots": float(lots_d),
         "reason": "BROKER_VOLUME_STEP_VALIDATED",
-        "risk_cash": risk_cash,
-        "estimated_stop_loss_cash": estimated_loss,
-        "raw_lots": raw_lots,
-        "volume_step": volume_step,
-        "volume_min": volume_min,
-        "volume_max": volume_max,
-        "tick_size": tick_size,
-        "tick_value": tick_value,
+        "risk_cash": float(risk_cash_d),
+        "estimated_stop_loss_cash": float(estimated_loss_d),
+        "raw_lots": float(raw_lots_d),
+        "volume_step": float(volume_step_d),
+        "volume_min": float(volume_min_d),
+        "volume_max": float(volume_max_d),
+        "tick_size": float(tick_size_d),
+        "tick_value": float(tick_value_d),
     }
