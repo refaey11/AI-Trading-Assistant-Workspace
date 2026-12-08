@@ -188,6 +188,82 @@ jobs:
           print("Only README/manifest/validation metadata extracted from date-bounded master archives.")
           PY
 
+      - name: Validate M1 master year manifests before extracting raw data
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+
+          specs = {
+              "USDCAD_M1_MASTER_2016_2024_V1.zip": {
+                  "csv": "USDCAD_M1_MASTER_2016_2024.csv",
+                  "years": list(range(2016, 2025)),
+                  "first_year": 2016,
+                  "last_year": 2024
+              },
+              "XAUUSD_M1_MASTER_2016_2022_V1.zip": {
+                  "csv": "XAUUSD_M1_MASTER_2016_2022.csv",
+                  "years": list(range(2016, 2023)),
+                  "first_year": 2016,
+                  "last_year": 2022
+              }
+          }
+          input_dir = Path("recovery-input")
+          output_dir = Path("recovery-output")
+          gate = {"status": "PASS_METADATA_GATED_EXTRACTION", "archives": []}
+
+          for archive_name, spec in specs.items():
+              archive_path = input_dir / archive_name
+              with zipfile.ZipFile(archive_path) as zf:
+                  summary = json.loads(zf.read("MASTER_SUMMARY.json"))
+                  year_rows = json.loads(zf.read("YEAR_VALIDATION.json"))
+                  observed_years = [int(row["year"]) for row in year_rows]
+                  if observed_years != spec["years"]:
+                      raise SystemExit(f"{archive_name}: year manifest mismatch: {observed_years}")
+                  first_ts = str(summary["first_timestamp"])
+                  last_ts = str(summary["last_timestamp"])
+                  if int(first_ts[:4]) != spec["first_year"] or int(last_ts[:4]) != spec["last_year"]:
+                      raise SystemExit(f"{archive_name}: summary timestamp range mismatch")
+                  if int(last_ts[:4]) > 2024:
+                      raise SystemExit(f"{archive_name}: OOS boundary violation in metadata")
+                  if int(summary.get("missing_ohlc", -1)) != 0:
+                      raise SystemExit(f"{archive_name}: missing OHLC reported in metadata")
+                  csv_member = spec["csv"]
+                  if csv_member not in zf.namelist():
+                      raise SystemExit(f"{archive_name}: expected master CSV member missing")
+                  # Raw data is opened only after the archive's year-validation manifest
+                  # and master summary confirm the exact approved development window.
+                  target_dir = output_dir / Path(archive_name).stem
+                  target_dir.mkdir(parents=True, exist_ok=True)
+                  target = target_dir / csv_member
+                  with zf.open(csv_member, "r") as src, target.open("wb") as dst:
+                      while True:
+                          chunk = src.read(1024 * 1024)
+                          if not chunk:
+                              break
+                          dst.write(chunk)
+                  gate["archives"].append({
+                      "archive": archive_name,
+                      "csv_member": csv_member,
+                      "approved_years": observed_years,
+                      "first_timestamp": first_ts,
+                      "last_timestamp": last_ts,
+                      "master_rows": summary["master_rows"],
+                      "unique_timestamps": summary["unique_timestamps"],
+                      "missing_ohlc": summary["missing_ohlc"],
+                      "volume_available_rows": summary["volume_available_rows"],
+                      "volume_unavailable_rows": summary["volume_unavailable_rows"],
+                      "gaps_gt_1min": summary["gaps_gt_1min"],
+                      "note": "Raw CSV extracted only after exact year-manifest and summary gate passed."
+                  })
+
+          out = output_dir / "M1_MASTER_METADATA" / "M1_MASTER_EXTRACTION_GATE.json"
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(gate, indent=2), encoding="utf-8")
+          print(json.dumps(gate, indent=2))
+          PY
+
       - name: Upload M1 master archive metadata only
         uses: actions/upload-artifact@v4
         with:
