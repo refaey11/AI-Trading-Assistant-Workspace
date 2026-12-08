@@ -82,6 +82,14 @@ Raw-file QA (2,474,426 rows; 8 columns):
 - 2,792 M5 buckets contain fewer than five M1 rows; incomplete groups are preserved.
 - The source column identifies `HistData_2016_2022`. This establishes timestamp/bar-index parity only, not proof that HistData was the original feature producer's authoritative source. No XAUUSD M1 master is available here for 2023–2024.
 
+## Mixed 2016–2026 M1 master archives — metadata only
+
+The EURUSD, GBPUSD and USDJPY M1 master ZIPs each contain one large raw CSV named for the full 2016–2026 span plus README/validation metadata. The fail-closed selector found no separately named annual raw CSV members, so all three mixed-span master CSVs remain unopened. Their README files describe legacy 2016–2019 historical data (volume unavailable/zero) merged with TitanFX M1 for 2020–2026 (non-zero tick volume), with exact overlaps deduplicated in favor of TitanFX. Timezone normalization is not documented/complete.
+
+Metadata-only summaries report the master files end on 2026-06-30. Their volume-availability totals and row counts cover the mixed 2016–2026 window and must not be used as 2016–2024 metrics. No raw 2025/2026 rows were read. EURUSD metadata also identifies its legacy rows as `zenodo` and TitanFX rows as `titan`; GBPUSD/ USDJPY summaries show the same broad volume-available/unavailable split. These summaries do not provide a clean, independently verifiable year-level partition for the mixed raw CSVs.
+
+The 2016–2019 annual HistData candidate archives recovered separately provide historical OHLC/time-index QA for all five symbols. For EURUSD/GBPUSD/USDJPY, they are not asserted to be exact raw OHLC copies of the unopened mixed master CSVs; only M5 timestamp parity against the recovered Structure feature outputs is established.
+
 ## Annual HistData M1 candidate recovery — 2016–2019
 
 Twenty year-bounded annual Release archives were SHA256-verified and extracted: one candidate file per symbol/year for EURUSD, GBPUSD, USDCAD, USDJPY and XAUUSD (2016–2019). These are quarantined historical-source candidates, not a replacement for TitanFX 2020–2024 data.
