@@ -47,3 +47,16 @@ def test_rejects_missing_columns(tmp_path: Path):
     src=tmp_path/'missing.csv'; src.write_text('<DATE>\t<TIME>\t<OPEN>\n2017.03.01\t08:00\t1.2\n')
     with pytest.raises(ValueError,match='MT5_EXPORT_SCHEMA_MISMATCH'):
         normalize_mt5_h1(src,tmp_path/'out.csv',source_symbol='GBPUSDm',canonical_symbol='GBPUSD')
+
+def test_rejects_source_output_path_collision(tmp_path: Path):
+    src=write(tmp_path/'same.csv',['2017.03.01\\t08:00\\t1.2\\t1.21\\t1.19\\t1.205\\t120\\t18'])
+    with pytest.raises(ValueError,match='SOURCE_OUTPUT_PATH_COLLISION'):
+        normalize_mt5_h1(src,src,source_symbol='GBPUSDm',canonical_symbol='GBPUSD')
+
+
+def test_rejects_incomplete_data_row(tmp_path: Path):
+    src=tmp_path/'short-row.csv'
+    src.write_text(HEADER + '2017.03.01\\t08:00\\t1.2\\t1.21\\t1.19\\t1.205\\t120\\n',encoding='utf-8')
+    with pytest.raises(ValueError,match='INVALID_OR_INCOMPLETE_ROW'):
+        normalize_mt5_h1(src,tmp_path/'out.csv',source_symbol='GBPUSDm',canonical_symbol='GBPUSD')
+    assert not (tmp_path/'out.csv').exists()
