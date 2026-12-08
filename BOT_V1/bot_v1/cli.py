@@ -9,6 +9,7 @@ from .market_data import MT5ReadOnlyFeed
 from .strategy import generate_candidate
 from .risk_adapter import evaluate_candidate
 from .position_sizing import calculate_volume_lots
+from .risk_state import RiskStateStore
 
 
 def main() -> int:
@@ -17,7 +18,8 @@ def main() -> int:
     parser.add_argument("--timeframe", default="H1", choices=["M5", "M15", "M30", "H1", "H4", "D1"])
     parser.add_argument("--bars", type=int, default=500)
     parser.add_argument("--output", default="reports/decisions.jsonl")
-    parser.add_argument("--equity", type=float, default=None, help="Explicit account equity snapshot; no credentials stored")
+    parser.add_argument("--equity", type=float, default=None, help="Optional explicit equity override")
+    parser.add_argument("--risk-state", default="state/risk_state.json", help="Local persistent risk state file")
     args = parser.parse_args()
 
     feed = MT5ReadOnlyFeed()
@@ -43,7 +45,15 @@ def main() -> int:
             if equity <= 0:
                 decision["reason"] = "ACCOUNT_EQUITY_UNAVAILABLE"
             else:
-                risk = evaluate_candidate(candidate, equity=equity, peak_equity=equity)
+                state = RiskStateStore(args.risk_state).load(equity)
+                risk = evaluate_candidate(
+                    candidate, equity=equity, peak_equity=state["peak_equity"],
+                    prior_loss_streak=state["prior_loss_streak"],
+                )
+                decision["risk_state"] = {
+                    "peak_equity": state["peak_equity"],
+                    "prior_loss_streak": state["prior_loss_streak"],
+                }
                 decision["risk"] = risk
                 decision["status"] = "NO_TRADE"
                 decision["reason"] = risk["reason"]
