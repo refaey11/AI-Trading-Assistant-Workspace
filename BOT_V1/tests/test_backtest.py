@@ -112,3 +112,36 @@ def test_backtest_rejects_out_of_order_timestamps_instead_of_sorting():
     })
     with pytest.raises(ValueError, match="NON_MONOTONIC_BACKTEST_TIMESTAMPS"):
         run_backtest(frame, "EURUSD", "H1", BacktestConfig(0.0002))
+
+
+def test_backtest_trade_start_gate_prevents_earlier_entries(monkeypatch):
+    from bot_v1 import backtest as backtest_module
+    from bot_v1.strategy import Candidate
+
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2020-01-01", periods=230, freq="h", tz="UTC"),
+        "open": [1.0] * 230,
+        "high": [1.01] * 230,
+        "low": [0.99] * 230,
+        "close": [1.0] * 230,
+    })
+
+    def candidate_for_last_bar(data, symbol, timeframe):
+        ts = pd.Timestamp(data.iloc[-1]["timestamp"]).isoformat()
+        return Candidate(
+            timestamp=ts, symbol=symbol, timeframe=timeframe, side="BUY",
+            entry=1.0, stop_loss=0.999, take_profit=1.003, atr=0.001,
+            reason="test-only candidate",
+        )
+
+    monkeypatch.setattr(backtest_module, "generate_candidate", candidate_for_last_bar)
+    monkeypatch.setattr(
+        backtest_module, "evaluate_candidate",
+        lambda *args, **kwargs: {"risk_pass": True, "risk_percent": 0.005, "reason": "TEST_GATE_PASS"},
+    )
+    result = run_backtest(
+        frame, "EURUSD", "H1",
+        BacktestConfig(0.0, trade_start_utc="2020-01-10T04:00:00Z"),
+    )
+    assert result["trade_count"] > 0
+    assert all(pd.Timestamp(trade["signal_time"]) >= pd.Timestamp("2020-01-10T04:00:00Z") for trade in result["trades"])
