@@ -53,6 +53,7 @@ class MT5ReadOnlyFeed:
             "account_trade_allowed": bool(getattr(account, "trade_allowed", False)),
             "server": str(getattr(account, "server", "")),
             "currency": str(getattr(account, "currency", "")),
+            "equity": float(getattr(account, "equity", 0.0)),
             "company": str(getattr(terminal, "company", "")),
             "read_only_mode": True,
         }
@@ -126,6 +127,14 @@ class MT5ReadOnlyFeed:
         if (snapshot.bars["timestamp"].dt.year == 2025).any():
             raise ValueError("OOS_2025_DATA_DETECTED_AND_REJECTED")
         return snapshot
+
+    def get_symbol_contract_info(self, symbol: str) -> Any:
+        if not self.connected:
+            raise RuntimeError("MT5_NOT_CONNECTED")
+        info = self.mt5.symbol_info(symbol)
+        if info is None:
+            raise RuntimeError(f"MT5_SYMBOL_INFO_UNAVAILABLE:{symbol}")
+        return info
 
     def close(self) -> None:
         if self.connected:
