@@ -6,6 +6,7 @@ This is an isolated implementation track. It does not replace the canonical Deci
 - Connect to a locally running MetaTrader 5 terminal using the official Python package.
 - Read only completed OHLC bars and account/terminal metadata.
 - Validate timestamps, duplicate bars, OHLC integrity, spread fields and symbol availability.
+- Export only governed 2016–2024 historical MT5 bars; reject any 2025 range or 2025 CSV in the research backtest.
 - Generate experimental signal candidates from a separately labelled baseline strategy.
 - Pass every candidate through the existing canonical Risk Engine (minimum RR 3.0).
 - Record decisions as JSONL for audit.
@@ -31,6 +32,13 @@ python -m bot_v1.cli --symbol EURUSD --timeframe H1 --bars 500 --output reports/
 ```
 
 The command reads market data and writes local decisions only. It never submits an order.
+
+## Historical research data and backtest
+```powershell
+python -m bot_v1.export_cli --symbol EURUSD --timeframe H1 --from-utc 2016-01-01T00:00:00Z --to-utc 2024-12-31T23:59:00Z --output data/EURUSD_H1_2016_2024.csv
+python -m bot_v1.backtest_cli --csv data/EURUSD_H1_2016_2024.csv --symbol EURUSD --timeframe H1 --round-trip-cost-price 0.00020 --output reports/EURUSD_H1_research.json
+```
+The cost argument is a **price-unit equivalent**, not automatically the Exness spread/commission. It must be calibrated from the actual symbol contract and broker fee schedule before interpreting performance. The backtest enters on the next bar open and resolves same-bar stop/target ambiguity against the strategy.
 
 ## Safety
 - The package intentionally contains no MT5 order submission API.
