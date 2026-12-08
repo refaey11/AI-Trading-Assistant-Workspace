@@ -10,6 +10,13 @@ REQUIRED = {'<DATE>', '<TIME>', '<OPEN>', '<HIGH>', '<LOW>', '<CLOSE>', '<TICKVO
 
 
 def normalize_mt5_h1(source: Path, output: Path, *, source_symbol: str, canonical_symbol: str) -> dict:
+    source_path = source.resolve()
+    output_path = output.resolve()
+    manifest_path = output.with_suffix(output.suffix + '.manifest.json').resolve()
+    if source_path == output_path or source_path == manifest_path:
+        raise ValueError('SOURCE_OUTPUT_PATH_COLLISION')
+    if not source_symbol.strip() or not canonical_symbol.strip():
+        raise ValueError('EMPTY_SYMBOL_MAPPING')
     if not source.is_file():
         raise FileNotFoundError(source)
     raw = source.read_bytes()
@@ -26,6 +33,8 @@ def normalize_mt5_h1(source: Path, output: Path, *, source_symbol: str, canonica
         if missing:
             raise ValueError(f'MT5_EXPORT_SCHEMA_MISMATCH missing={missing}')
         for line, row in enumerate(reader, start=2):
+            if None in row or any(row.get(key) is None or not row[key].strip() for key in REQUIRED):
+                raise ValueError(f'INVALID_OR_INCOMPLETE_ROW line={line}')
             raw_ts = f"{row['<DATE>'].strip()} {row['<TIME>'].strip()}"
             ts = None
             for fmt in ('%Y.%m.%d %H:%M', '%Y-%m-%d %H:%M', '%Y.%m.%d %H:%M:%S', '%Y-%m-%d %H:%M:%S'):
