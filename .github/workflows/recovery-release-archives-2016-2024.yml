@@ -128,10 +128,60 @@ jobs:
               raise SystemExit("No explicitly annual 2016-2024 CSV members were found; nothing was restored.")
           PY
 
-      - name: Upload quarantined 2016-2024 recovery bundle
+      - name: Upload EURUSD recovery data
         uses: actions/upload-artifact@v4
         with:
-          name: recovered-release-data-2016-2024-all-symbols-v1
-          path: recovery-output/
+          name: recovered-EURUSD-2016-2024-v1
+          path: |
+            recovery-output/EURUSD_MARKET_STRUCTURE_ALL_TF_V1/
+            recovery-output/MTF_ALIGNMENT_EURUSD_V1/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload GBPUSD recovery data
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-GBPUSD-2016-2024-v1
+          path: |
+            recovery-output/GBPUSD_MARKET_STRUCTURE_ALL_TF_V1/
+            recovery-output/MTF_ALIGNMENT_GBPUSD_V1/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload USDCAD recovery data
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-USDCAD-2016-2024-v1
+          path: |
+            recovery-output/MARKET_STRUCTURE_USDCAD_ALL_TF_V1/
+            recovery-output/MTF_ALIGNMENT_USDCAD_V1/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload USDJPY recovery data
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-USDJPY-2016-2024-v1
+          path: |
+            recovery-output/MARKET_STRUCTURE_USDJPY_ALL_TF_V1/
+            recovery-output/MTF_ALIGNMENT_USDJPY_V1/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload XAUUSD recovery data
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-XAUUSD-2016-2024-v1
+          path: |
+            recovery-output/MARKET_STRUCTURE_XAUUSD_ALL_TF_V1/
+            recovery-output/MTF_ALIGNMENT_XAUUSD_V1/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload recovery manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-manifest-2016-2024-v1
+          path: recovery-output/RECOVERY_MANIFEST_2016_2024.json
           if-no-files-found: error
           retention-days: 14
