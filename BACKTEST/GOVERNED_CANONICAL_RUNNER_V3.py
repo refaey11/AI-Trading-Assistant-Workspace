@@ -19,6 +19,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from compatibility.market_state_contract_adapter_v1 import normalize_market_state
+from market_pipeline.development_source_manifest_gate_v1 import validate_development_window_source
 from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
 from market_pipeline.knowledge_alignment_gate_v1 import (
     derive_knowledge_alignment_from_nison_evidence,
@@ -125,6 +126,16 @@ def brain_row(row: pd.Series) -> dict[str, Any]:
 def run(args) -> dict[str, Any]:
     # Validate authorization and artifact integrity before reading any H1 rows.
     validate_official_h1_source(args.h1)
+    for source_label, source_path in (
+        ("market", args.market),
+        ("mtf", args.mtf),
+        ("murphy", args.murphy),
+        ("nison", args.nison),
+        ("historical_context", args.historical_context),
+        ("historical_outcome", args.historical_outcome),
+    ):
+        validate_development_window_source(source_path, source_label)
+
     bars = read_csv(args.h1, {"timestamp", "open", "high", "low", "close"})
     bars = bars[(bars.timestamp.dt.year >= 2016) & (bars.timestamp.dt.year <= 2024)].copy()
     if bars.empty:
