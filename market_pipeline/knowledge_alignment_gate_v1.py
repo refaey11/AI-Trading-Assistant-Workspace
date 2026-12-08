@@ -76,6 +76,8 @@ def derive_knowledge_alignment_from_nison_evidence(
 
 def derive_knowledge_alignment(murphy_direction: object, nison_direction: object) -> str:
     """Backward-compatible single-direction alignment helper."""
+    if str(nison_direction or "").strip().upper() == "CONFLICTED":
+        return "NISON_CONTRADICTION"
     return derive_knowledge_alignment_from_nison_evidence(
         murphy_direction, [nison_direction] if nison_direction else [], []
     )
