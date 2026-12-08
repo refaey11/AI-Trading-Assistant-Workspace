@@ -32,7 +32,7 @@ def _runner_cli_options(source: str) -> set[str]:
 
 def _workflow_runner_command(source: str) -> str:
     match = re.search(
-        r"python\s+BACKTEST/DEV_BACKTEST_RUNNER_V1\.py(?P<args>.*?)(?:\n\s{0,10}--output-dir[^\n]*)",
+        r"python\s+BACKTEST/DEV_BACKTEST_RUNNER_V1\.py(?P<args>.*?)(?:\n\s*--output-dir[^\n]*)",
         source,
         flags=re.DOTALL,
     )
