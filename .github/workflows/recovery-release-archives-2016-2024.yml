@@ -51,7 +51,7 @@ jobs:
           output = Path("recovery-output")
           output.mkdir(exist_ok=True)
           allowed = set(range(2016, 2025))
-          year_re = re.compile(r"(?<!\\d)(201[6-9]|202[0-4]|202[5-9]|20[3-9]\\d)(?!\\d)")
+                    year_re = re.compile(r"(?<!\d)(20\d{2})(?!\d)")
           manifest = {
               "policy": "Only CSV members whose full archive path explicitly identifies exactly one year from 2016 through 2024 are opened and extracted. Members with 2025+, ambiguous years, or no explicit year are never opened.",
               "allowed_years": sorted(allowed),
@@ -60,7 +60,11 @@ jobs:
           }
 
           for archive in sorted(source.glob("*.zip")):
-              digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+              hasher = hashlib.sha256()
+              with archive.open("rb") as archive_stream:
+                  for chunk in iter(lambda: archive_stream.read(1024 * 1024), b""):
+                      hasher.update(chunk)
+              digest = hasher.hexdigest()
               record = {
                   "archive": archive.name,
                   "sha256": digest,
