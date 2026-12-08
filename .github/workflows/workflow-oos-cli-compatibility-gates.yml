@@ -1,0 +1,19 @@
+name: Workflow OOS and CLI Compatibility Gates (MANUAL)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  static-compatibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: test/workflow-oos-cli-compatibility-gates-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest
+      - name: Run static OOS isolation and runner CLI gates only
+        run: python -m pytest -q tests/compatibility/test_development_workflow_oos_cli_contract_v1.py
