@@ -54,3 +54,10 @@ def test_rejects_output_hash_mismatch(tmp_path: Path):
     source.write_text(source.read_text(encoding="utf-8") + "tampered", encoding="utf-8")
     with pytest.raises(ValueError, match="H1_SOURCE_OUTPUT_HASH_MISMATCH"):
         validate_official_h1_source(source)
+
+
+def test_canonical_runner_checks_manifest_before_reading_h1():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    run_body = source.split("def run(args)", 1)[1]
+    assert run_body.index("validate_official_h1_source(args.h1)") < run_body.index('read_csv(args.h1')
