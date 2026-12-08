@@ -276,3 +276,13 @@ def test_dynamic_mtf_source_manifest_is_checked_before_h1_rows_are_read():
     source = runner.read_text(encoding="utf-8")
     run_body = source.split("def run(args)", 1)[1]
     assert run_body.index('validate_development_window_source(dynamic_mtf_path, "dynamic_mtf")') < run_body.index('read_csv(args.h1')
+
+
+
+def test_dynamic_mtf_resolution_is_observation_only_until_contract_review():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    assert "DYNAMIC_MTF_RUNTIME_AUTHORIZED = False" in source
+    assert "RESOLVED_NOT_AUTHORIZED" in source
+    assert "BLOCKED_CONTRACT_REVIEW" in source
+    assert "Dynamic MTF runtime is blocked pending authoritative binding-contract recovery and compatibility approval." in source
