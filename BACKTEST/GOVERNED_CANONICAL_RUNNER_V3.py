@@ -88,19 +88,40 @@ def first_value(row: pd.Series, aliases: list[str]):
     return None
 
 
+REQUIRED_BRAIN_MTF_FIELDS = (
+    "mtf_trend_score",
+    "M5_trend_regime",
+    "M15_trend_regime",
+    "M30_trend_regime",
+    "H1_trend_regime",
+    "H4_trend_regime",
+    "D1_trend_regime",
+)
+
+
 def brain_row(row: pd.Series) -> dict[str, Any]:
-    trend_map = {"BULL_TREND": 1.0, "BEAR_TREND": -1.0, "TRANSITION": 0.0, "UNKNOWN": 0.0}
-    out = {"mtf_trend_score": 0.0, "volume_available": False}
+    """Build Brain MTF inputs only from complete, source-backed numeric fields.
+
+    Missing, categorical, NaN, or infinite values are rejected. In particular,
+    this adapter must never turn absent MTF evidence into neutral-looking zeros.
+    """
+    import math
+
+    out: dict[str, Any] = {"volume_available": False}
+    for field in REQUIRED_BRAIN_MTF_FIELDS:
+        if field not in row.index or pd.isna(row[field]):
+            raise ValueError(f"MISSING_SOURCE_BACKED_MTF_INPUT:{field}")
+        try:
+            value = float(row[field])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"NON_NUMERIC_SOURCE_BACKED_MTF_INPUT:{field}") from exc
+        if not math.isfinite(value):
+            raise ValueError(f"NON_FINITE_SOURCE_BACKED_MTF_INPUT:{field}")
+        out[field] = value
+
+    # Volume is deliberately unavailable until a governed volume source exists.
     for tf in ("M5", "M15", "M30", "H1", "H4", "D1"):
-        out[f"{tf}_trend_regime"] = 0.0
         out[f"{tf}_volume_regime"] = 0.0
-    for tf in ("M5", "M15", "M30", "H1", "H4", "D1"):
-        raw = first_value(row, [f"{tf}_trend_regime", f"{tf}_trend", f"{tf.lower()}_trend"])
-        if raw is not None:
-            out[f"{tf}_trend_regime"] = trend_map.get(str(raw).upper(), float(raw) if isinstance(raw, (int, float)) else 0.0)
-    raw = first_value(row, ["mtf_trend_score", "mtf_score"])
-    if raw is not None:
-        out["mtf_trend_score"] = float(raw)
     return out
 
 
