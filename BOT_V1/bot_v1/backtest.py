@@ -66,8 +66,10 @@ def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: Backt
     price-unit cost for the entry bar; otherwise the configured static fallback
     is used. No broker cost conversion is inferred here.
     """
-    if not math.isfinite(config.round_trip_cost_price) or config.round_trip_cost_price < 0:
+    if not math.isfinite(config.round_trip_cost_price):
         raise ValueError("INVALID_STATIC_ROUND_TRIP_COST")
+    if config.round_trip_cost_price < 0:
+        raise ValueError("NEGATIVE_COST:INVALID_STATIC_ROUND_TRIP_COST")
     if not math.isfinite(config.initial_equity) or config.initial_equity <= 0:
         raise ValueError("INVALID_BACKTEST_RISK_CONFIGURATION")
     if config.max_bars is not None and (
