@@ -46,7 +46,8 @@ def test_brain_row_rejects_each_missing_mtf_field(field):
 
 @pytest.mark.parametrize("bad_value", [None, float("nan"), float("inf"), "UNKNOWN", "BULL_TREND"])
 def test_brain_row_rejects_non_numeric_or_non_finite_values(bad_value):
-    row = valid_row()
-    row["H1_trend_regime"] = bad_value
+    values = valid_row().to_dict()
+    values["H1_trend_regime"] = bad_value
+    row = pd.Series(values, dtype=object)
     with pytest.raises(ValueError):
         RUNNER.brain_row(row)
