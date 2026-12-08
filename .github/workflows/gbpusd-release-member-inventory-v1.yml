@@ -147,6 +147,26 @@ jobs:
               cursor = name_start + name_len + extra_len + comment_len
           if len(result["central_directory_entries"]) != entries:
               raise SystemExit(f"ENTRY_COUNT_MISMATCH expected={entries} parsed={len(result['central_directory_entries'])}")
+          readme = next((x for x in result["central_directory_entries"] if x["member"] == "README.json"), None)
+          if readme is None:
+              raise SystemExit("README_JSON_NOT_FOUND")
+          local_offset = readme["local_header_offset"]
+          local_header = get_range(local_offset, local_offset + 29)
+          if local_header[:4] != b"PK\x03\x04":
+              raise SystemExit("README_LOCAL_HEADER_INVALID")
+          local = struct.unpack_from("<4s5H3I2H", local_header, 0)
+          name_len, extra_len = local[9], local[10]
+          data_start = local_offset + 30 + name_len + extra_len
+          compressed_readme = get_range(data_start, data_start + readme["compressed_size"] - 1)
+          if readme["compression_method"] == 0:
+              readme_bytes = compressed_readme
+          elif readme["compression_method"] == 8:
+              import zlib
+              readme_bytes = zlib.decompress(compressed_readme, -15)
+          else:
+              raise SystemExit(f"README_COMPRESSION_UNSUPPORTED_{readme['compression_method']}")
+          result["readme_metadata"] = json.loads(readme_bytes.decode("utf-8"))
+          result["readme_read_scope"] = "README.json only; no CSV or market-data member bytes requested"
           path = "/tmp/gbpusd-inventory/evidence-gbpusd-central-directory.json"
           with open(path, "w", encoding="utf-8") as f:
               json.dump(result, f, indent=2)
