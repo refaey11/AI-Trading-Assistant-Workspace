@@ -69,6 +69,19 @@ Raw-file QA (3,281,224 rows; 8 columns):
 
 The archive's year-validation metadata reports duplicate rows in some annual source inputs, while the extracted master file itself has zero duplicate timestamps; this difference is retained as a provenance/assembly note and is not silently reconciled.
 
+## Date-bounded raw M1 master recovery — XAUUSD
+
+The XAUUSD M1 master archive passed the metadata gate: its `YEAR_VALIDATION.json` lists exactly 2016–2022, and `MASTER_SUMMARY.json` spans 2016-01-03 18:01:00 through 2022-12-30 16:57:00. Only after that gate passed was `XAUUSD_M1_MASTER_2016_2022.csv` extracted.
+
+Raw-file QA (2,474,426 rows; 8 columns):
+
+- All timestamps parse; years are exactly 2016–2022; monotonic order; zero duplicate timestamps.
+- No nulls in timestamp/OHLC/volume/availability/source; no invalid OHLC rows.
+- Every volume value is zero and `volume_available=False` (2,474,426 rows). This is not a usable volume source.
+- Grouping M1 timestamps into 5-minute buckets yields 495,681 M5 buckets. Their timestamp sequences match the XAUUSD M5 Market Structure files exactly for 2016–2022 (7/7).
+- 2,792 M5 buckets contain fewer than five M1 rows; incomplete groups are preserved.
+- The source column identifies `HistData_2016_2022`. This establishes timestamp/bar-index parity only, not proof that HistData was the original feature producer's authoritative source. No XAUUSD M1 master is available here for 2023–2024.
+
 ## Separate MULTI_TF_MARKET_DATA archive — metadata-only result
 
 The Release asset `MULTI_TF_MARKET_DATA_V1.zip` was SHA256-verified (`77dfc47d235d569876b97ff8980bab715a09d1ca5fc50909c37001a11a48f729`). Its ZIP inventory contains 30 market-data CSV members with names such as `<SYMBOL>_<TIMEFRAME>.csv`, with no explicit year in their paths. All 30 raw CSV members were skipped and never opened.
