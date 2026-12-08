@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from market_pipeline.development_source_manifest_gate_v1 import validate_development_window_source
 from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
 from market_pipeline.knowledge_alignment_gate_v1 import derive_knowledge_alignment, trade_permission_gate
 
@@ -207,3 +208,50 @@ def test_mtf_missing_asof_rows_remain_not_evaluable_and_block_permission():
     assert 'permission_reasons.append("Source-backed MTF features are unavailable for this event.")' in source
     assert 'out = {"volume_available": False}' in source
     assert "out[field] = float(value)" in source
+
+
+def make_development_source(tmp_path: Path, **overrides):
+    source = tmp_path / "market.csv"
+    source.write_text("timestamp,value\\n2020-01-01T00:00:00Z,1\\n", encoding="utf-8")
+    manifest = {
+        "window": "2016-2024",
+        "oos_2025_excluded": True,
+        "timestamp_window_verified": True,
+        "years_present": [2020],
+        "source_lineage": "source-reviewed-development-export",
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+    }
+    manifest.update(overrides)
+    source.with_suffix(source.suffix + ".manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return source
+
+
+def test_development_source_manifest_accepts_verified_2020_2024_subset(tmp_path: Path):
+    source = make_development_source(tmp_path)
+    result = validate_development_window_source(source, "market")
+    assert result["years_present"] == [2020]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"oos_2025_excluded": False}, "DEVELOPMENT_SOURCE_OOS_EXCLUSION_NOT_VERIFIED"),
+        ({"timestamp_window_verified": False}, "DEVELOPMENT_SOURCE_TIMESTAMP_WINDOW_NOT_VERIFIED"),
+        ({"years_present": [2020, 2025]}, "DEVELOPMENT_SOURCE_YEAR_DECLARATION_INVALID"),
+        ({"years_present": [2021, 2020]}, "DEVELOPMENT_SOURCE_YEAR_DECLARATION_INVALID"),
+        ({"source_lineage": ""}, "DEVELOPMENT_SOURCE_LINEAGE_MISSING"),
+        ({"source_sha256": "0" * 64}, "DEVELOPMENT_SOURCE_HASH_MISMATCH"),
+    ],
+)
+def test_development_source_manifest_rejects_unverified_or_oos_inputs(tmp_path: Path, overrides, message):
+    source = make_development_source(tmp_path, **overrides)
+    with pytest.raises(ValueError, match=message):
+        validate_development_window_source(source, "market")
+
+
+def test_canonical_runner_validates_all_development_manifests_before_any_csv_read():
+    runner = Path(__file__).resolve().parents[2] / "BACKTEST" / "GOVERNED_CANONICAL_RUNNER_V3.py"
+    source = runner.read_text(encoding="utf-8")
+    run_body = source.split("def run(args)", 1)[1]
+    assert run_body.index("validate_official_h1_source(args.h1)") < run_body.index("validate_development_window_source")
+    assert run_body.index("validate_development_window_source") < run_body.index('read_csv(args.h1')
