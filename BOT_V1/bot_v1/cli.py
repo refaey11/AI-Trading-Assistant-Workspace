@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from .market_data import MT5ReadOnlyFeed
 from .strategy import generate_candidate
 from .risk_adapter import evaluate_candidate
+from .position_sizing import calculate_volume_lots
 
 
 def main() -> int:
@@ -38,13 +39,26 @@ def main() -> int:
         }
         if candidate is not None:
             decision["candidate"] = candidate.__dict__
-            if args.equity is None or args.equity <= 0:
-                decision["reason"] = "CANDIDATE_REQUIRES_EXPLICIT_EQUITY_FOR_RISK_GATE"
+            equity = args.equity if args.equity is not None else account.get("equity", 0.0)
+            if equity <= 0:
+                decision["reason"] = "ACCOUNT_EQUITY_UNAVAILABLE"
             else:
-                risk = evaluate_candidate(candidate, equity=args.equity, peak_equity=args.equity)
+                risk = evaluate_candidate(candidate, equity=equity, peak_equity=equity)
                 decision["risk"] = risk
-                decision["status"] = "CANDIDATE_REVIEW" if risk["risk_pass"] else "NO_TRADE"
+                decision["status"] = "NO_TRADE"
                 decision["reason"] = risk["reason"]
+                if risk["risk_pass"]:
+                    contract = feed.get_symbol_contract_info(args.symbol)
+                    volume = calculate_volume_lots(
+                        equity=equity,
+                        risk_percent=risk["risk_percent"],
+                        entry=candidate.entry,
+                        stop_loss=candidate.stop_loss,
+                        symbol_info=contract,
+                    )
+                    decision["volume_estimate"] = volume
+                    decision["status"] = "CANDIDATE_REVIEW" if volume["valid"] else "NO_TRADE"
+                    decision["reason"] = volume["reason"]
         output = Path(args.output)
         output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("a", encoding="utf-8") as handle:
