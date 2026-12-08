@@ -35,6 +35,15 @@ def download(token: str, remote_path: str, output: Path) -> None:
         raise SystemExit(f"DROPBOX_DOWNLOAD_FAILED path={remote_path} error={exc}") from exc
 
 def main() -> int:
+    # Fail closed before downloading or extracting any source. The current registry
+    # contains mixed-scope H1/MTF/memory archives, including protected 2025 content.
+    # Re-enable acquisition only after a project-reviewed 2016-2024-only source
+    # manifest is recovered and wired into this gate.
+    raise SystemExit(
+        "BLOCKED_2025_OOS_SOURCE_MANIFEST: no independently verified development-only "
+        "source bundle is available. No Dropbox source was downloaded or extracted."
+    )
+
     token = os.environ.get("DROPBOX_ACCESS_TOKEN", "")
     if not token:
         raise SystemExit("DROPBOX_ACCESS_TOKEN is not configured in CircleCI project/context")
