@@ -236,6 +236,7 @@ def run(args) -> dict[str, Any]:
         events.append({
             "timestamp": ts,
             "murphy_direction": murphy_dir,
+            "nison_confirmation": nison_pass_directions,  # Backward-compatible alias for PASS-only evidence.
             "nison_pass_directions": nison_pass_directions,
             "nison_fail_directions": nison_fail_directions,
             "nison_record_count": row.get("nison_record_count"),
