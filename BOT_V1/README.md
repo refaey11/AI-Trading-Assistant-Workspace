@@ -5,7 +5,7 @@ This is an isolated implementation track. It does not replace the canonical Deci
 ## First deliverable
 - Connect to a locally running MetaTrader 5 terminal using the official Python package.
 - Read only completed OHLC bars and account/terminal metadata.
-- Validate timestamps, duplicate bars, gaps, spread and symbol availability.
+- Validate timestamps, duplicate bars, OHLC integrity, spread fields and symbol availability.
 - Generate experimental signal candidates from a separately labelled baseline strategy.
 - Pass every candidate through the existing canonical Risk Engine (minimum RR 3.0).
 - Record decisions as JSONL for audit.
@@ -22,7 +22,7 @@ Python 3.11+ on Windows, MetaTrader 5 terminal installed and logged in to an Exn
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r BOT_V1/requirements.txt
-python -m pip install -e .
+python -m pip install -e BOT_V1
 ```
 
 ## Read-only smoke test
