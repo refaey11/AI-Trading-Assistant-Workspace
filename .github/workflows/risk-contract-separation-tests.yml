@@ -34,4 +34,6 @@ jobs:
             DEVELOPMENT_2016_2024/test_v5_4_contract.py \
             OOS_2025/test_execution_oos_adapter_v1.py \
             tests/evaluation/test_gate3c_canonical_risk_3r_v1.py \
-            tests/evaluation/test_gate3c_murphy_direction_contract_v1.py
+            tests/evaluation/test_gate3c_murphy_direction_contract_v1.py \\
+            tests/evaluation/test_gate3c_mtf_admission_v1.py \\
+            tests/evaluation/test_full_decision_brain_assembler_v1.py
