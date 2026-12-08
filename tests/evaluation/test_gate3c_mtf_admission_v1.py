@@ -35,7 +35,7 @@ def test_valid_numeric_mtf_values_match_brain_row_and_advance_to_murphy_gate():
     assert result["reason"] == "NO_SOURCE_BACKED_EVENT_RULES"
 
 
-@pytest.mark.parametrize("bad_value", ["UNKNOWN", "BULL_TREND", None, float("nan"), float("inf"), True])
+@pytest.mark.parametrize("bad_value", ["UNKNOWN", "BULL_TREND", float("nan"), float("inf"), True])
 def test_gate3c_rejects_invalid_mtf_values_before_brain(bad_value):
     event = valid_event()
     event["mtf"]["H1_trend_regime"] = bad_value
@@ -68,3 +68,12 @@ def test_gate3c_rejects_missing_brain_row_mtf_value():
     result = E2E.run(event)
     assert result["stage"] == "MTF"
     assert result["reason"] == "MISSING_BRAIN_ROW_MTF_FIELDS"
+
+
+@pytest.mark.parametrize("missing_value", [None, ""])
+def test_gate3c_rejects_null_or_blank_mtf_as_missing(missing_value):
+    event = valid_event()
+    event["mtf"]["M5_trend_regime"] = missing_value
+    result = E2E.run(event)
+    assert result["stage"] == "MTF"
+    assert result["reason"] == "MISSING_MTF_FIELDS"
