@@ -6,7 +6,7 @@ RULES=["MURPHY_0003","NISON_0001"]
 def row():
     return {"mtf_trend_score":0.7,"M5_trend_regime":0.4,"M15_trend_regime":0.5,"M30_trend_regime":0.3,"H1_trend_regime":0.4,"H4_trend_regime":0.2,"D1_trend_regime":0.1,"volume_available":True,"M5_volume_regime":0.2,"M15_volume_regime":0.1}
 def base():
-    return dict(decision_brain_module=decision_brain,row=row(),query_as_of="2024-12-31T23:00:00Z",murphy_evidence={"status":"PASS","direction":"BULLISH"},nison_evidence={"confirmation":"CONFIRMED","contradiction":False},tiz_evidence={"process_gate":"PASS"},risk_evidence={"risk_status":"PASS","stop_loss":"1.2735","take_profit":"1.2795","rr":"3.0"},historical_evidence={"predicted_return":0.004,"retrieval_status":"OK"},source_rule_ids=RULES,entry_price=1.275,atr=0.002)
+    return dict(decision_brain_module=decision_brain,row=row(),query_as_of="2024-12-31T23:00:00Z",murphy_evidence={"status":"PASS","direction":"BULLISH"},nison_evidence={"confirmation":"CONFIRMED","contradiction":False},tiz_evidence={"process_gate":"PASS"},risk_evidence={"authoritative":True,"risk_pass":True,"direction":"BUY","entry_price":1.275,"atr":0.002,"stop_loss":1.2735,"take_profit":1.2795,"position_size":100.0,"risk_status":"PASS","rr":3.0},historical_evidence={"predicted_return":0.004,"retrieval_status":"OK"},source_rule_ids=RULES,entry_price=1.275,atr=0.002)
 
 def test_executes_with_valid_market_confirmation_and_risk():
     result=assemble_decision_event(**base())
@@ -40,3 +40,27 @@ def test_missing_execution_inputs_fail_closed_and_2025_never_tunes():
     assert r["status"]=="NOT_EXECUTABLE" and r["execution_plan"]["reason"]=="missing_entry_or_atr"
     b=base(); b["query_as_of"]="2025-12-31T23:00:00Z"
     assert assemble_decision_event(**b)["audit"]["oos_tuning"] is False
+
+
+def test_assembler_rejects_2r_even_if_upstream_status_claims_pass():
+    event = base()
+    event["risk_evidence"] = {**event["risk_evidence"], "take_profit": 1.2780, "rr": 2.0}
+    result = assemble_decision_event(**event)
+    assert result["status"] == "NO_TRADE"
+    assert result["reason"] == "CANONICAL_RR_BELOW_3R"
+
+
+def test_assembler_rejects_risk_geometry_mismatch():
+    event = base()
+    event["risk_evidence"] = {**event["risk_evidence"], "rr": 4.0}
+    result = assemble_decision_event(**event)
+    assert result["status"] == "NO_TRADE"
+    assert result["reason"] == "CANONICAL_RR_GEOMETRY_MISMATCH"
+
+
+def test_assembler_rejects_risk_direction_conflict():
+    event = base()
+    event["risk_evidence"] = {**event["risk_evidence"], "direction": "SELL"}
+    result = assemble_decision_event(**event)
+    assert result["status"] == "NO_TRADE"
+    assert result["reason"] == "CANONICAL_RISK_DIRECTIONAL_GEOMETRY_INVALID"
