@@ -18,6 +18,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from compatibility.market_state_contract_adapter_v1 import normalize_market_state
 from market_pipeline.h1_backtest_manifest_gate_v1 import validate_official_h1_source
 from market_pipeline.knowledge_alignment_gate_v1 import (
     derive_knowledge_alignment_from_nison_evidence,
@@ -29,6 +30,15 @@ HANDOFF = ROOT / "compatibility/knowledge_decision_handoff.py"
 RISK = ROOT / "RUNTIME/RISK_ENGINE_INTEGRATION_V1/risk_engine_integration_v1.py"
 ALLOWLIST = ROOT / "governance/DECISION_BRAIN_RULE_ALLOWLIST_V1.json"
 TIZ_BOUNDARY = ROOT / "03_TIZ/TIZ_RUNTIME_BOUNDARY_RESOLUTION_V2.json"
+MTF_REQUIRED_FIELDS = (
+    "mtf_trend_score", "M5_trend_regime", "M15_trend_regime",
+    "M30_trend_regime", "H1_trend_regime", "H4_trend_regime",
+    "D1_trend_regime",
+)
+MARKET_STATE_REQUIRED_FIELDS = {
+    "timestamp", "close", "trend", "structure_event", "volume_state",
+    "volatility_state", "location", "market_interpretation",
+}
 
 
 def load_module(path: Path, name: str):
@@ -100,18 +110,15 @@ def first_value(row: pd.Series, aliases: list[str]):
 
 
 def brain_row(row: pd.Series) -> dict[str, Any]:
-    trend_map = {"BULL_TREND": 1.0, "BEAR_TREND": -1.0, "TRANSITION": 0.0, "UNKNOWN": 0.0}
-    out = {"mtf_trend_score": 0.0, "volume_available": False}
+    """Pass through only producer-serialized numeric MTF contract fields."""
+    out = {
+        "mtf_trend_score": float(row["mtf_trend_score"]),
+        "volume_available": False,
+    }
     for tf in ("M5", "M15", "M30", "H1", "H4", "D1"):
-        out[f"{tf}_trend_regime"] = 0.0
+        out[f"{tf}_trend_regime"] = float(row[f"{tf}_trend_regime"])
+        # Volume remains unavailable until its source lineage is explicitly joined.
         out[f"{tf}_volume_regime"] = 0.0
-    for tf in ("M5", "M15", "M30", "H1", "H4", "D1"):
-        raw = first_value(row, [f"{tf}_trend_regime", f"{tf}_trend", f"{tf.lower()}_trend"])
-        if raw is not None:
-            out[f"{tf}_trend_regime"] = trend_map.get(str(raw).upper(), float(raw) if isinstance(raw, (int, float)) else 0.0)
-    raw = first_value(row, ["mtf_trend_score", "mtf_score"])
-    if raw is not None:
-        out["mtf_trend_score"] = float(raw)
     return out
 
 
@@ -123,8 +130,27 @@ def run(args) -> dict[str, Any]:
     if bars.empty:
         raise ValueError("No 2016-2024 H1 bars available")
 
-    market = read_csv(args.market, {"timestamp"})
-    mtf = read_csv(args.mtf, {"timestamp"})
+    market = read_csv(
+        args.market, MARKET_STATE_REQUIRED_FIELDS, deduplicate_timestamp=False
+    )
+    if market["timestamp"].duplicated().any():
+        raise ValueError("MARKET_STATE_DUPLICATE_TIMESTAMP")
+    market_results = [
+        normalize_market_state(record)
+        for record in market.to_dict(orient="records")
+    ]
+    market["market_state_status"] = [result.status for result in market_results]
+
+    mtf = read_csv(
+        args.mtf, {"timestamp", *MTF_REQUIRED_FIELDS}, deduplicate_timestamp=False
+    )
+    if mtf["timestamp"].duplicated().any():
+        raise ValueError("MTF_SOURCE_DUPLICATE_TIMESTAMP")
+    for field in MTF_REQUIRED_FIELDS:
+        numeric = pd.to_numeric(mtf[field], errors="coerce")
+        if numeric.isna().any():
+            raise ValueError(f"MTF_SOURCE_NOT_CANONICAL_NUMERIC:{field}")
+        mtf[field] = numeric
     murphy = read_csv(args.murphy, {"timestamp", "status", "direction", "source_rule_id"}, deduplicate_timestamp=False)
     nison = read_csv(args.nison, {"timestamp", "status", "direction", "rule_id"}, chunksize=400000, deduplicate_timestamp=False)
     hc = read_csv(args.historical_context, {"timestamp", "context_signature"})
@@ -184,9 +210,17 @@ def run(args) -> dict[str, Any]:
         nison_contradiction = alignment == "NISON_CONTRADICTION"
         evidence_bundle = {
             "h1": {"status": "CONNECTED", "timestamp": ts.isoformat()},
-            "market_state": {"status": "CONNECTED"},
+            "market_state": {
+                "status": "CONNECTED" if row.get("market_state_status") == "PASS" else "NOT_EVALUABLE",
+                "direction": None,
+                "volume_status": "NOT_EVALUABLE_UNTIL_GOVERNED_VOLUME_JOIN",
+            },
             "market_structure": {"status": "CONNECTED_OR_UNRESOLVED", "direction": None},
-            "dynamic_mtf": {"status": "CONNECTED"},
+            "dynamic_mtf": {
+                "status": "NOT_EVALUABLE",
+                "reason": "EVENT_LEVEL_ROLE_RESOLUTION_NOT_CONNECTED",
+                "final_trade_decision": None,
+            },
             "murphy": {"status": "CONNECTED", "direction": murphy_dir, "rule_ids": row.get("murphy_rule_ids")},
             "nison": {"status": "CONNECTED" if pd.notna(row.get("nison_record_count")) else "NOT_EVALUABLE", "pass_directions": nison_pass_directions, "fail_directions": nison_fail_directions, "not_evaluable_count": row.get("nison_not_evaluable_count"), "contradiction": nison_contradiction, "direction_generated": False},
             "historical_context": {"status": "CONNECTED" if pd.notna(row.get("historical_context_signature")) else "NOT_EVALUABLE", "context_signature": row.get("historical_context_signature")},
@@ -203,7 +237,7 @@ def run(args) -> dict[str, Any]:
                 "contradiction_gate": "FAIL" if nison_contradiction else "PASS",
                 "process_gate": "NOT_EVALUABLE",
                 "book_evidence_status": "CONNECTED",
-                "market_evidence_status": "CONNECTED",
+                "market_evidence_status": "CONNECTED" if row.get("market_state_status") == "PASS" else "NOT_EVALUABLE",
                 "similarity_record_count": sim_meta["artifact_count"],
                 "evidence_bundle": evidence_bundle,
             },
@@ -227,11 +261,17 @@ def run(args) -> dict[str, Any]:
             risk_reason = rr.reason
             risk_size = rr.position_size
 
+        permission_reasons = list(assessment.no_trade_reasons)
+        if row.get("market_state_status") != "PASS":
+            permission_reasons.append("Market State source contract is not evaluable.")
+        # The Dynamic MTF event resolver exists as a standalone contract, but this
+        # canonical runner does not yet receive its auditable per-event outputs.
+        permission_reasons.append("Dynamic MTF event-level resolution is not connected.")
         trade_allowed = trade_permission_gate(
             risk_pass=risk_status == "PASS",
             handoff_abstain=h["gates"]["abstain"],
             alignment_state=alignment,
-            no_trade_reasons=assessment.no_trade_reasons,
+            no_trade_reasons=permission_reasons,
         )
         events.append({
             "timestamp": ts,
@@ -241,6 +281,8 @@ def run(args) -> dict[str, Any]:
             "nison_fail_directions": nison_fail_directions,
             "nison_record_count": row.get("nison_record_count"),
             "nison_contradiction": nison_contradiction,
+            "market_state_status": row.get("market_state_status", "NOT_EVALUABLE"),
+            "dynamic_mtf_status": "NOT_EVALUABLE",
             "historical_context_asof": pd.notna(row.get("historical_context_signature")),
             "historical_outcome_asof": pd.notna(row.get("historical_outcome_signature")),
             "similarity_status": sim_meta["status"],
