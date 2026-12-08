@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+import pandas as pd
+
+from .strategy import generate_candidate
+
+
+@dataclass(frozen=True)
+class BacktestConfig:
+    # All costs are expressed in the traded instrument's price units.
+    # Convert broker spread/commission/slippage into price units before use.
+    round_trip_cost_price: float
+    initial_equity: float = 10_000.0
+    risk_fraction: float = 0.005
+    max_bars: int | None = None
+
+
+def run_backtest(frame: pd.DataFrame, symbol: str, timeframe: str, config: BacktestConfig) -> dict:
+    """Chronological, one-position-at-a-time OHLC simulation.
+
+    Signal is known only after bar i closes; entry is at bar i+1 open.
+    If stop and target are both touched within one bar, stop wins (conservative).
+    No leverage/lot conversion is inferred: output is normalized R and equity units.
+    """
+    if config.round_trip_cost_price < 0:
+        raise ValueError("NEGATIVE_COST_NOT_ALLOWED")
+    if config.initial_equity <= 0 or not 0 < config.risk_fraction <= 0.015:
+        raise ValueError("INVALID_BACKTEST_RISK_CONFIGURATION")
+    required = {"timestamp", "open", "high", "low", "close"}
+    if not required.issubset(frame.columns):
+        raise ValueError(f"MISSING_COLUMNS:{sorted(required - set(frame.columns))}")
+    data = frame.sort_values("timestamp").reset_index(drop=True).copy()
+    if data["timestamp"].duplicated().any() or not data["timestamp"].is_monotonic_increasing:
+        raise ValueError("INVALID_TIMESTAMP_SEQUENCE")
+    if len(data) < 222:
+        return {"status": "INSUFFICIENT_HISTORY", "trades": [], "trade_count": 0}
+
+    equity = float(config.initial_equity)
+    peak_equity = equity
+    trades: list[dict] = []
+    i = 220
+    end = min(len(data) - 1, i + config.max_bars) if config.max_bars is not None else len(data) - 1
+    while i < end:
+        candidate = generate_candidate(data.iloc[: i + 1], symbol, timeframe)
+        if candidate is None:
+            i += 1
+            continue
+        entry_bar = i + 1
+        entry = float(data.iloc[entry_bar]["open"])
+        risk_distance = abs(candidate.entry - candidate.stop_loss)
+        if risk_distance <= 0:
+            i += 1
+            continue
+        side = candidate.side
+        stop = entry - risk_distance if side == "BUY" else entry + risk_distance
+        target = entry + 3.0 * risk_distance if side == "BUY" else entry - 3.0 * risk_distance
+        exit_price = None
+        exit_reason = None
+        exit_bar = None
+        for j in range(entry_bar, end + 1):
+            bar = data.iloc[j]
+            o, h, l = float(bar.open), float(bar.high), float(bar.low)
+            if side == "BUY":
+                if o <= stop:
+                    exit_price, exit_reason = o, "STOP_GAP"
+                elif o >= target:
+                    exit_price, exit_reason = target, "TARGET_GAP_CONSERVATIVE"
+                elif l <= stop:
+                    exit_price, exit_reason = stop, "STOP"
+                elif h >= target:
+                    exit_price, exit_reason = target, "TARGET"
+            else:
+                if o >= stop:
+                    exit_price, exit_reason = o, "STOP_GAP"
+                elif o <= target:
+                    exit_price, exit_reason = target, "TARGET_GAP_CONSERVATIVE"
+                elif h >= stop:
+                    exit_price, exit_reason = stop, "STOP"
+                elif l <= target:
+                    exit_price, exit_reason = target, "TARGET"
+            if exit_reason is not None:
+                exit_bar = j
+                break
+        if exit_price is None:
+            exit_bar = end
+            exit_price = float(data.iloc[end]["close"])
+            exit_reason = "END_OF_TEST_MARK_TO_MARKET"
+        gross_price = (exit_price - entry) if side == "BUY" else (entry - exit_price)
+        gross_r = gross_price / risk_distance
+        cost_r = config.round_trip_cost_price / risk_distance
+        net_r = gross_r - cost_r
+        risk_cash = equity * config.risk_fraction
+        pnl = risk_cash * net_r
+        equity += pnl
+        peak_equity = max(peak_equity, equity)
+        trades.append({
+            "signal_time": candidate.timestamp,
+            "entry_time": data.iloc[entry_bar]["timestamp"].isoformat(),
+            "exit_time": data.iloc[exit_bar]["timestamp"].isoformat(),
+            "side": side,
+            "entry": entry,
+            "exit": exit_price,
+            "exit_reason": exit_reason,
+            "gross_r": gross_r,
+            "cost_r": cost_r,
+            "net_r": net_r,
+            "pnl": pnl,
+            "equity_after": equity,
+        })
+        i = exit_bar + 1
+
+    wins = sum(1 for t in trades if t["net_r"] > 0)
+    losses = sum(1 for t in trades if t["net_r"] < 0)
+    total_net_r = sum(t["net_r"] for t in trades)
+    peak = config.initial_equity
+    max_dd = 0.0
+    for trade in trades:
+        peak = max(peak, trade["equity_after"])
+        max_dd = max(max_dd, (peak - trade["equity_after"]) / peak)
+    return {
+        "status": "COMPLETED_RESEARCH_ONLY",
+        "symbol": symbol,
+        "timeframe": timeframe,
+        "trade_count": len(trades),
+        "wins": wins,
+        "losses": losses,
+        "win_rate": wins / len(trades) if trades else 0.0,
+        "total_net_r": total_net_r,
+        "initial_equity": config.initial_equity,
+        "final_equity": equity,
+        "return_pct": (equity / config.initial_equity - 1.0) * 100.0,
+        "max_drawdown_pct": max_dd * 100.0,
+        "round_trip_cost_price": config.round_trip_cost_price,
+        "cost_units": "instrument_price_units",
+        "trades": trades,
+        "execution_enabled": False,
+    }
