@@ -54,7 +54,7 @@ jobs:
               "allowed_year_scope": "source/code inspection only; no market data extracted or used",
               "extraction": "source, documentation, and explicitly named contract/config/spec metadata only"
           }, "archives": []}
-          allowed = {".py", ".md", ".txt", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".sh", ".ps1"}
+          allowed = {".py", ".md", ".txt", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".sh", ".ps1", ".js"}
           json_name = re.compile(r"(contract|schema|config|spec|manifest|metadata)", re.I)
           for archive in sorted(root.glob("*.zip")):
               record = {"archive": archive.name, "members": [], "extracted": []}
@@ -67,7 +67,7 @@ jobs:
                       if not safe or info.is_dir():
                           continue
                       suffix = p.suffix.lower()
-                      take = suffix in allowed or (suffix == ".json" and json_name.search(p.name))
+                      take = suffix in allowed or (suffix == ".json" and (json_name.search(p.name) or p.name.lower() == "readme.json"))
                       if suffix == ".ipynb":
                           # Read notebook JSON but export cell source only; never export cell outputs.
                           try:
