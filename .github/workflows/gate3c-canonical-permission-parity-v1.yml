@@ -14,6 +14,7 @@ on:
       - "tests/compatibility/test_similarity_memory_v2_boundary.py"
       - ".github/workflows/gate3c-canonical-permission-parity-v1.yml"
 
+# Also run when this PR is stacked directly on the canonical 3R Gate 3C branch.
 permissions:
   contents: read
 
