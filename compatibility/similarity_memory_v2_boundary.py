@@ -7,7 +7,7 @@ cannot emit direction or a final trade decision.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Mapping, Optional, Sequence
 
 LOCKED_OOS_YEAR = 2025
@@ -22,19 +22,25 @@ class SimilarityResult:
     reason: Optional[str] = None
 
 
-def _parse_year(timestamp: Any) -> Optional[int]:
+def _parse_timestamp(timestamp: Any) -> Optional[datetime]:
     if isinstance(timestamp, datetime):
-        return timestamp.year
-    if isinstance(timestamp, str):
+        parsed = timestamp
+    elif isinstance(timestamp, str):
         text = timestamp.strip().replace("Z", "+00:00")
         try:
-            return datetime.fromisoformat(text).year
+            parsed = datetime.fromisoformat(text)
         except ValueError:
-            try:
-                return datetime.strptime(text[:10], "%Y-%m-%d").year
-            except ValueError:
-                return None
-    return None
+            return None
+    else:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def _parse_year(timestamp: Any) -> Optional[int]:
+    parsed = _parse_timestamp(timestamp)
+    return parsed.year if parsed is not None else None
 
 
 def validate_similarity_read(
@@ -47,9 +53,10 @@ def validate_similarity_read(
     if not isinstance(similar_contexts, Sequence) or isinstance(similar_contexts, (str, bytes)):
         return SimilarityResult("NOT_EVALUABLE", {}, "INVALID_SIMILAR_CONTEXTS")
 
-    current_year = _parse_year(current_context.get("timestamp"))
-    if current_year is None:
+    current_timestamp = _parse_timestamp(current_context.get("timestamp"))
+    if current_timestamp is None:
         return SimilarityResult("NOT_EVALUABLE", {}, "INVALID_CURRENT_TIMESTAMP")
+    current_year = current_timestamp.year
     if current_year == LOCKED_OOS_YEAR:
         return SimilarityResult("NOT_EVALUABLE", {}, "2025_OOS_LOCKED")
     if current_year > LOCKED_OOS_YEAR:
@@ -64,15 +71,18 @@ def validate_similarity_read(
     for row in similar_contexts:
         if not isinstance(row, Mapping):
             return SimilarityResult("NOT_EVALUABLE", {}, "INVALID_SIMILAR_CONTEXT")
-        year = _parse_year(row.get("timestamp"))
-        if year is None:
+        match_timestamp = _parse_timestamp(row.get("timestamp"))
+        if match_timestamp is None:
             return SimilarityResult("NOT_EVALUABLE", {}, "INVALID_SIMILAR_TIMESTAMP")
+        year = match_timestamp.year
         if year == LOCKED_OOS_YEAR:
             return SimilarityResult("NOT_EVALUABLE", {}, "2025_SIMILAR_MATCH_LOCKED")
         if year > LOCKED_OOS_YEAR:
             return SimilarityResult("NOT_EVALUABLE", {}, "FUTURE_SIMILAR_MATCH_FORBIDDEN")
         if year > MAX_SUPPORTED_YEAR:
             return SimilarityResult("NOT_EVALUABLE", {}, "UNSUPPORTED_SIMILAR_MATCH_WINDOW")
+        if match_timestamp >= current_timestamp:
+            return SimilarityResult("NOT_EVALUABLE", {}, "SIMILAR_MATCH_NOT_STRICTLY_BEFORE_QUERY")
         clean_matches.append(dict(row))
 
     return SimilarityResult(
