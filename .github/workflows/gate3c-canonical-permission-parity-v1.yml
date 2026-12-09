@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - current-stack-dev-backtest-2016-2024-v3
+      - fix/gate3c-canonical-risk-3r-v1
     paths:
       - "OOS_2025/full_decision_brain_assembler_v1.py"
       - "RUNTIME/DECISION_RUNTIME_V1/gate3c_single_event_e2e_v1.py"
