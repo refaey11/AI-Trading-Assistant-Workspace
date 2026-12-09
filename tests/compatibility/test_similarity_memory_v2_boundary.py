@@ -63,3 +63,29 @@ def test_future_and_top_k_boundaries_fail_closed():
     )
     assert too_many.status == "NOT_EVALUABLE"
     assert too_many.reason == "TOP_K_EXCEEDED"
+
+
+
+def test_similarity_match_must_strictly_precede_query_timestamp():
+    future_in_window = validate_similarity_read(
+        current_context=base_context("2016-01-01T00:00:00+00:00"),
+        similar_contexts=[match("2024-12-31T23:59:00+00:00")],
+    )
+    assert future_in_window.status == "NOT_EVALUABLE"
+    assert future_in_window.reason == "SIMILAR_MATCH_NOT_STRICTLY_BEFORE_QUERY"
+
+    same_timestamp = validate_similarity_read(
+        current_context=base_context("2024-01-01T00:00:00+00:00"),
+        similar_contexts=[match("2024-01-01T00:00:00+00:00")],
+    )
+    assert same_timestamp.status == "NOT_EVALUABLE"
+    assert same_timestamp.reason == "SIMILAR_MATCH_NOT_STRICTLY_BEFORE_QUERY"
+
+
+def test_similarity_rejects_timestamps_without_timezone():
+    result = validate_similarity_read(
+        current_context=base_context("2024-01-01T00:00:00"),
+        similar_contexts=[],
+    )
+    assert result.status == "NOT_EVALUABLE"
+    assert result.reason == "INVALID_CURRENT_TIMESTAMP"

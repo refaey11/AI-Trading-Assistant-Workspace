@@ -31,8 +31,9 @@ def valid_event():
 
 def test_valid_numeric_mtf_values_match_brain_row_and_advance_to_murphy_gate():
     result = E2E.run(valid_event())
-    assert result["stage"] == "MURPHY"
-    assert result["reason"] == "NO_SOURCE_BACKED_EVENT_RULES"
+    assert result["gate3c"] == "BLOCKED"
+    assert result["stage"] == "DYNAMIC_MTF"
+    assert result["reason"] == "DYNAMIC_MTF_RUNTIME_NOT_AUTHORIZED"
 
 
 @pytest.mark.parametrize("bad_value", ["UNKNOWN", "BULL_TREND", float("nan"), float("inf"), True])
@@ -77,3 +78,18 @@ def test_gate3c_rejects_null_or_blank_mtf_as_missing(missing_value):
     result = E2E.run(event)
     assert result["stage"] == "MTF"
     assert result["reason"] == "MISSING_MTF_FIELDS"
+
+
+
+def test_gate3c_never_promotes_dynamic_mtf_before_authoritative_binding_recovery():
+    result = E2E.run(valid_event())
+    assert result["gate3c"] == "BLOCKED"
+    assert result["stage"] == "DYNAMIC_MTF"
+    assert E2E.DYNAMIC_MTF_RUNTIME_AUTHORIZED is False
+
+
+def test_murphy_feature_replay_rules_remain_excluded_from_gate3c_direction():
+    assert E2E._murphy_directionally_eligible("MURPHY_0021") is True
+    assert E2E._murphy_directionally_eligible("MURPHY_0025") is False
+    assert E2E._murphy_directionally_eligible("MURPHY_0026") is False
+    assert E2E._murphy_directionally_eligible("MURPHY_0034") is False

@@ -18,6 +18,32 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 MURPHY_IDS = {f"MURPHY_{i:04d}" for i in [3,4,6,7,18,19,21,22,23,25,26,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,47,48,49,50,51]}
 NISON_IDS = {f"NISON_{i:04d}" for i in range(1,45)}
+# PR155's canonical runner keeps Dynamic MTF observation-only until the
+# authoritative binding contract and producer evidence are recovered.
+DYNAMIC_MTF_RUNTIME_AUTHORIZED = False
+
+
+def _murphy_directionally_eligible(pass_rule_id: str) -> bool:
+    """Reconcile the event's directional rule with both canonical contracts.
+
+    The manifest marks seven rules eligible, but the event risk builder admits
+    only SOURCE_BACKED_HISTORICAL_EVALUATION. The two FEATURE_REPLAY entries
+    remain a documented contract conflict and are not promoted here.
+    """
+    try:
+        manifest_path = ROOT / "BACKTEST" / "MURPHY_34_FANIN_CANONICAL_MANIFEST_V3.json"
+        registry_path = ROOT / "BACKTEST" / "MURPHY_34_SOURCE_BACKED_FANIN_V2_2026-08-28.csv"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        registry = pd.read_csv(registry_path, dtype=str).fillna("")
+        manifest_eligible = {str(x).strip().upper() for x in manifest["decision_eligible_rules"]}
+        rows = registry.loc[
+            registry["rule_id"].astype(str).str.upper().eq(pass_rule_id.upper())
+            & registry["decision_eligible"].astype(str).str.upper().eq("YES")
+            & registry["historical_status"].astype(str).str.upper().eq("SOURCE_BACKED_HISTORICAL_EVALUATION")
+        ]
+        return pass_rule_id.upper() in manifest_eligible and len(rows) == 1
+    except Exception:
+        return False
 
 
 def _load_module(path: Path, name: str):
@@ -56,6 +82,8 @@ def _murphy_risk_direction_contract(murphy: Mapping[str, Any], risk: Mapping[str
     risk_pass_rule_id = str(risk.get("pass_rule_id") or "").strip().upper()
     if not pass_rule_id or pass_rule_id != risk_pass_rule_id:
         return "MURPHY_RISK_PASS_RULE_MISMATCH"
+    if not _murphy_directionally_eligible(pass_rule_id):
+        return "MURPHY_PASS_RULE_NOT_DIRECTIONALLY_ELIGIBLE"
     source_ids = set(_ids(murphy_rows))
     if pass_rule_id not in source_ids:
         return "MURPHY_PASS_RULE_NOT_IN_EVENT_EVIDENCE"
@@ -98,6 +126,9 @@ def run(event: Mapping[str, Any]) -> dict[str, Any]:
     mismatched_mtf = sorted(k for k in required_mtf if float(mtf[k]) != float(brain_row[k]))
     if mismatched_mtf:
         return {"gate3c":"BLOCKED","stage":"MTF","reason":"MTF_BRAIN_ROW_VALUE_MISMATCH","mismatched":mismatched_mtf}
+
+    if not DYNAMIC_MTF_RUNTIME_AUTHORIZED:
+        return {"gate3c":"BLOCKED","stage":"DYNAMIC_MTF","reason":"DYNAMIC_MTF_RUNTIME_NOT_AUTHORIZED"}
 
     murphy = dict(event.get("murphy") or {})
     nison = dict(event.get("nison") or {})

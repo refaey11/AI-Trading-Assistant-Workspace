@@ -19,6 +19,53 @@ CANONICAL_MIN_RR = 3.0
 RR_BOUNDARY_TOLERANCE = 1e-12
 
 
+def _direction(value: Any) -> str | None:
+    aliases = {
+        "BUY": "BULLISH", "BULL": "BULLISH", "BULLISH": "BULLISH",
+        "BUY_CANDIDATE": "BULLISH",
+        "SELL": "BEARISH", "BEAR": "BEARISH", "BEARISH": "BEARISH",
+        "SELL_CANDIDATE": "BEARISH",
+    }
+    return aliases.get(str(value or "").strip().upper())
+
+
+def _nison_alignment_error(murphy_evidence: Mapping[str, Any],
+                           nison_evidence: Mapping[str, Any]) -> str | None:
+    """Require source-backed Nison PASS evidence aligned to Murphy direction."""
+    if nison_evidence.get("authoritative") is not True:
+        return "NISON_EVIDENCE_NOT_AUTHORITATIVE"
+    murphy_direction = _direction(murphy_evidence.get("direction") or
+                                   murphy_evidence.get("candidate_direction"))
+    if murphy_direction is None:
+        return "MURPHY_DIRECTION_UNAVAILABLE_FOR_NISON_ALIGNMENT"
+    rows = nison_evidence.get("rows")
+    if not isinstance(rows, (list, tuple)) or not rows:
+        return "NISON_RULE_ROWS_MISSING"
+    passed: set[str] = set()
+    failed: set[str] = set()
+    for row in rows:
+        if not isinstance(row, Mapping):
+            return "NISON_RULE_ROW_INVALID"
+        status = str(row.get("status") or "").strip().upper()
+        if status not in {"PASS", "FAIL", "NOT_EVALUABLE"}:
+            return "NISON_RULE_STATUS_INVALID"
+        rule_id = str(row.get("source_rule_id") or row.get("rule_id") or "").strip()
+        if not rule_id:
+            return "NISON_RULE_ID_MISSING"
+        direction = _direction(row.get("direction") or row.get("directional_confirmation"))
+        if status == "NOT_EVALUABLE" or direction is None:
+            continue
+        if status == "PASS":
+            passed.add(direction)
+        elif status == "FAIL":
+            failed.add(direction)
+    if murphy_direction in failed or any(item != murphy_direction for item in passed):
+        return "NISON_CONTRADICTION"
+    if murphy_direction not in passed:
+        return "NISON_ALIGNED_PASS_NOT_FOUND"
+    return None
+
+
 def _finite_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
 
@@ -96,11 +143,26 @@ def assemble_decision_event(
     if governance.get("status") != "PASS":
         return {"status": "NOT_EVALUABLE", "reason": governance.get("reason", "GOVERNANCE_GATE_NOT_PASS"), "governance": governance}
 
+    assessment = governance.get("assessment")
+    if not isinstance(assessment, Mapping) or not isinstance(assessment.get("no_trade_reasons"), list):
+        return {"status": "NO_TRADE", "reason": "BRAIN_NO_TRADE_REASONS_UNAVAILABLE",
+                "governance": governance, "execution_plan": {"status": "NOT_EXECUTABLE", "reason": "BRAIN_NO_TRADE_REASONS_UNAVAILABLE"}}
+    brain_no_trade_reasons = [str(reason) for reason in assessment["no_trade_reasons"] if str(reason).strip()]
+    if brain_no_trade_reasons:
+        return {"status": "NO_TRADE", "reason": "DECISION_BRAIN_NO_TRADE_REASONS",
+                "no_trade_reasons": brain_no_trade_reasons, "governance": governance,
+                "execution_plan": {"status": "NOT_EXECUTABLE", "reason": "DECISION_BRAIN_NO_TRADE_REASONS"}}
+
     risk_contract_error = _canonical_risk_contract_error(risk_evidence)
     if risk_contract_error:
         return {"status": "NO_TRADE", "reason": risk_contract_error, "governance": governance,
                 "execution_plan": {"status": "NOT_EXECUTABLE", "reason": risk_contract_error}}
     risk_pass = True
+
+    nison_error = _nison_alignment_error(murphy_evidence, nison_evidence)
+    if nison_error:
+        return {"status": "NO_TRADE", "reason": nison_error, "governance": governance,
+                "execution_plan": {"status": "NOT_EXECUTABLE", "reason": nison_error}}
 
     decision = evaluate_three_book_decision(
         brain_assessment=governance["assessment"],
