@@ -42,3 +42,45 @@ The source-audit extractor has been tightened: JSON extraction is now limited to
 ## Governance
 
 No market-data payload was opened in this source-only pass. The accidentally surfaced OOS timestamp snapshot is quarantined and unused. No producer was wired, no official backtest was run, no broker connection or order execution was attempted, and no 2025 tuning occurred.
+
+
+## Original GBPUSD Rule Evaluator V2 workspace recovery — 2026-12-11
+
+A second, broader GitHub-only recovery pass found the three original split archive assets in release `workspace-v1`. Each part SHA-256 matched the GitHub Release API digest. The parts reconstructed to 597,678,846 bytes and a readable ZIP central directory with 241 members. A source-only pass extracted 36 code/contract/document files. Market CSV/Parquet/GZ payloads, binary models, and runtime snapshots were not extracted.
+
+Recovery workflow: https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/48706653199
+Artifact ID: `16482854976`
+
+### Dynamic MTF — corrected source status
+
+- `DYNAMIC_MTF_BINDING_CONTRACT_V1.json` is recovered with status `SPECIFICATION_AND_INTEGRATION_CONTRACT`. It defines macro/context/setup/confirmation/execution roles, dynamic selection inputs, higher-timeframe-first handling, visible conflicts, and `NOT_EVALUABLE` when evidence is missing. MTF assigns roles and does not generate BUY/SELL.
+- `DYNAMIC_TIMEFRAME_SELECTION_POLICY_V1_DRAFT.json` is explicitly DRAFT and has no frozen numerical scores, thresholds, or weights.
+- The development branch already contains `compatibility/dynamic_mtf_binding_adapter_v1.py`, `compatibility/dynamic_mtf_runtime_resolver_v1.py`, and tests. This is not a missing-engine problem; the remaining issue is canonical integration and source/event admission.
+- Compatibility gap: the binding contract prefers Monthly/Weekly for macro context, while the currently declared native runtime set is M5/M15/M30/H1/H4/D1. The resolver/adapter must not silently claim Monthly/Weekly context from a lower timeframe. The resolver also consumes upstream completeness/risk booleans and does not itself validate source manifest, hash, freshness, or as-of timestamps.
+- The existing six-timeframe MTF Alignment data family is separately documented in prior evidence, but the source producer/encoding and per-event lineage still need to satisfy the active numeric Brain contract and no-lookahead gates.
+- Disposition: `CONTRACT_RECOVERED / RESOLVER_EXISTS / CANONICAL_RUNTIME_NOT_AUTHORIZED`. Do not rebuild the contract or resolver; complete the compatibility and real-event admission gates.
+
+### Volume — corrected source status
+
+- `VOLUME_CONFIRMATION_V2_BUILD_CONTRACT_V2.json` describes a derived output for 2020–2024 only, sourced from the GBPUSD M1 TitanFX lineage, aggregating M1 volume into M5/M15/M30/H1/H4/D1. It derives `previous_volume`, `volume_direction`, `volume_change_available`, and `volume_ratio_to_previous`; UP/DOWN is only a descriptive comparison with the preceding completed bar, with no added threshold. It is not centralized-exchange volume.
+- Six timeframe-specific 2020–2024 output CSVs exist in the original archive. Their data are being QA-streamed under an explicit six-file allowlist; no raw rows are persisted to the audit artifact.
+- The separate `VOLUME_CONFIRMATION_INTEGRATION_CONTRACT_V1` expects Market State fields `volume`, `volume_ratio`, and `volume_state`, while Volume V2 exposes `volume`, `previous_volume`, `volume_direction`, `volume_change_available`, `volume_ratio_to_previous`, `m1_count`, and `source_timeframe`. This is a field/semantic adapter boundary, not a safe direct rename.
+- The existing Market State datasets are documented as containing zero/blank volume, while the upstream V2 source has nonzero volume in the 2020–2024 window. The exact producer Python implementation is not present in the recovered archive source set.
+- The first bounded QA pass found positive volume in the valid 2020–2024 rows, no duplicate/out-of-order timestamps, and timezone-naive timestamps. A single out-of-window row per timeframe is excluded from the 2020–2024 QA counts. Until its position and the timestamp timezone contract are resolved, this remains `SOURCE_FOUND / QA_ONLY / NOT_ADMITTED`.
+- Pre-2020 volume remains unavailable. No 2025 volume was used.
+
+### Murphy evaluator — no duplicate integration
+
+The recovered workspace archive contains Murphy 0021–0023 evaluator source and contracts, but the development branch already contains the same evaluator family and evidence bridge. Existing audit `audits/MURPHY_0021_0023_CANONICAL_INTEGRATION_GATE_V1_2026-08-15.md` states that canonical adapter integration remains OPEN and production freeze was not granted. Do not duplicate the evaluator or bypass its bridge contract. 0021 requires the upstream `volume_direction`; 0022/0023 additionally require CME British Pound futures OI, not spot-FX OI.
+
+### Gate 3C decision
+
+The recovery corrects the earlier broad claim that MTF and Volume sources were wholly missing:
+- Dynamic MTF binding contract: FOUND.
+- Dynamic MTF resolver/adapter: ALREADY PRESENT in the workspace.
+- Six-timeframe historical feature source: FOUND in the separately audited MTF Alignment data family.
+- Volume V2 2020–2024 output data: FOUND.
+- Volume producer code and Market State propagation adapter: NOT FOUND / NOT ADMITTED.
+- Runtime source freshness/as-of provenance and canonical role integration: NOT CLOSED.
+
+Gate 3C remains blocked until these existing components are reconciled and a fully sourced historical event passes the canonical Brain, Nison, Risk 3R, MTF, and volume gates. No real event was run in this recovery pass.
