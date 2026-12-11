@@ -91,10 +91,12 @@ def audit_volume_csv(zf: ZipFile, member: str) -> dict:
     result = {
         "member": member, "status": "PASS", "file_size": info.file_size,
         "rows": 0, "invalid_timestamps": 0, "out_of_window_timestamps": 0,
+        "pre_window_seed_rows": 0, "post_window_rows": 0,
         "duplicate_timestamps": 0, "out_of_order_timestamps": 0,
         "timezone_missing_rows": 0, "positive_volume_rows": 0,
         "zero_or_negative_volume_rows": 0, "missing_or_invalid_volume_rows": 0,
-        "volume_direction_counts": {}, "source_timeframe_values": [],
+        "volume_direction_counts": {}, "volume_change_available_counts": {},
+        "m1_count_min": None, "m1_count_max": None, "source_timeframe_values": [],
         "first_timestamp": None, "last_timestamp": None,
     }
     seen = set()
@@ -124,8 +126,13 @@ def audit_volume_csv(zf: ZipFile, member: str) -> dict:
             if stamp is None:
                 result["invalid_timestamps"] += 1
                 continue
-            if stamp.year < 2020 or stamp.year > 2024:
+            if stamp.year < 2020:
                 result["out_of_window_timestamps"] += 1
+                result["pre_window_seed_rows"] += 1
+                continue
+            if stamp.year > 2024:
+                result["out_of_window_timestamps"] += 1
+                result["post_window_rows"] += 1
                 continue
             if stamp.tzinfo is None or stamp.utcoffset() is None:
                 result["timezone_missing_rows"] += 1
@@ -149,11 +156,24 @@ def audit_volume_csv(zf: ZipFile, member: str) -> dict:
                 result["missing_or_invalid_volume_rows"] += 1
             direction = str(row.get("volume_direction", "NOT_PRESENT")).strip().upper()
             result["volume_direction_counts"][direction] = result["volume_direction_counts"].get(direction, 0) + 1
+            available = str(row.get("volume_change_available", "NOT_PRESENT")).strip().upper()
+            result["volume_change_available_counts"][available] = result["volume_change_available_counts"].get(available, 0) + 1
+            try:
+                m1_count = int(float(row.get("m1_count", "")))
+                result["m1_count_min"] = m1_count if result["m1_count_min"] is None else min(result["m1_count_min"], m1_count)
+                result["m1_count_max"] = m1_count if result["m1_count_max"] is None else max(result["m1_count_max"], m1_count)
+            except (TypeError, ValueError):
+                result["missing_or_invalid_volume_rows"] += 1
             source = str(row.get("source_timeframe", "NOT_PRESENT")).strip()
             sources.add(source)
     result["source_timeframe_values"] = sorted(sources)
-    if result["out_of_window_timestamps"] or result["invalid_timestamps"] or result["duplicate_timestamps"] or result["out_of_order_timestamps"]:
+    if result["post_window_rows"]:
+        result["status"] = "BLOCKED_OOS_CONTAMINATION"
+    elif (result["invalid_timestamps"] or result["duplicate_timestamps"] or
+          result["out_of_order_timestamps"] or result["timezone_missing_rows"]):
         result["status"] = "NEEDS_REVIEW"
+    elif result["pre_window_seed_rows"]:
+        result["status"] = "SOURCE_QA_ONLY_PREWINDOW_SEED_EXCLUDED"
     return result
 
 
