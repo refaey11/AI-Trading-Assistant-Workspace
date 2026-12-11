@@ -84,3 +84,24 @@ The recovery corrects the earlier broad claim that MTF and Volume sources were w
 - Runtime source freshness/as-of provenance and canonical role integration: NOT CLOSED.
 
 Gate 3C remains blocked until these existing components are reconciled and a fully sourced historical event passes the canonical Brain, Nison, Risk 3R, MTF, and volume gates. No real event was run in this recovery pass.
+
+
+### Volume V2 bounded QA result — corrected 2020–2024 disposition
+
+Workflow: https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/48707087843  
+QA artifact: `16484360604`
+
+The six allowlisted Volume V2 files were streamed for timestamp/volume QA. No raw rows were saved to the artifact and no out-of-window volume values were read.
+
+| Timeframe | 2020–2024 positive-volume rows | Zero/negative in-window rows | Duplicate / out-of-order | Timezone metadata |
+|---|---:|---:|---:|---|
+| M5 | 373,465 | 0 | 0 / 0 | Missing on all rows |
+| M15 | 124,764 | 0 | 0 / 0 | Missing on all rows |
+| M30 | 62,513 | 0 | 0 / 0 | Missing on all rows |
+| H1 | 31,385 | 0 | 0 / 0 | Missing on all rows |
+| H4 | 8,039 | 0 | 0 / 0 | Missing on all rows |
+| D1 | 1,554 | 0 | 0 / 0 | Missing on all rows |
+
+Each file also contains one timestamp outside the declared 2020–2024 window. The audit read only the timestamp needed to classify that row as post-window; it skipped the row before reading its volume/OHLC values. That row is quarantined. The contract says `2025_used=false`, so the presence of the post-window timestamp is a contract/output mismatch requiring clean regeneration or a governed exclusion record.
+
+The in-window rows have positive volume, no duplicate timestamps, and no out-of-order timestamps. However, timestamps are timezone-naive for every in-window row, and the archive contains no executable Volume producer Python source. Therefore these outputs are **SOURCE FOUND / DEVELOPMENT QA EVIDENCE ONLY / NOT ADMITTED** until the timestamp timezone and the mapping from `volume_ratio_to_previous` / `volume_direction` to Market State `volume_ratio` / `volume_state` are explicitly reconciled. The zero/negative distinction is preserved; no missing value is converted to zero or to directional evidence.
