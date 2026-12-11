@@ -33,9 +33,9 @@ def test_volume_csv_qa_checks_only_explicit_2020_2024_rows(tmp_path):
     with ZipFile(archive_path, "w") as archive:
         archive.writestr(
             member,
-            "bar_close_timestamp,volume,volume_direction,source_timeframe\n"
-            "2020-01-02T00:05:00+00:00,10,UP,M1_TitanFX_2020_2024\n"
-            "2024-12-31T23:55:00+00:00,12,DOWN,M1_TitanFX_2020_2024\n",
+            "bar_close_timestamp,volume,previous_volume,volume_direction,volume_change_available,volume_ratio_to_previous,m1_count,source_timeframe\n"
+            "2020-01-02T00:05:00+00:00,10,9,UP,TRUE,1.11,5,M1_TitanFX_2020_2024\n"
+            "2024-12-31T23:55:00+00:00,12,10,DOWN,TRUE,1.20,5,M1_TitanFX_2020_2024\n",
         )
     with ZipFile(archive_path) as archive:
         result = MODULE.audit_volume_csv(archive, member)
