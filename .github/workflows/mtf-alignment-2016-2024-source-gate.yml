@@ -1,0 +1,42 @@
+name: GBPUSD MTF Alignment 2016-2024 Source Gate
+
+on:
+  pull_request:
+    paths:
+      - "tools/audit_mtf_alignment_archive.py"
+      - "tests/source_audit/test_mtf_alignment_archive.py"
+      - ".github/workflows/mtf-alignment-2016-2024-source-gate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mtf-source-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test strict 2016-2024 member allowlist
+        run: |
+          python -m pip install pytest pandas
+          python -m pytest -q tests/source_audit/test_mtf_alignment_archive.py
+      - name: Download verified MTF Alignment release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p mtf-source
+          gh release download workspace-v1 --repo "$GITHUB_REPOSITORY" --dir mtf-source \
+            --pattern "MTF_ALIGNMENT_GBPUSD_V1.zip"
+      - name: Verify asset and run canonical MTF numeric source gate on 2016-2024 only
+        run: python tools/audit_mtf_alignment_archive.py
+      - name: Upload bounded QA report only
+        uses: actions/upload-artifact@v4
+        with:
+          name: gbpusd-mtf-alignment-2016-2024-qa
+          path: mtf-source-qa/
+          if-no-files-found: error
+          retention-days: 14
