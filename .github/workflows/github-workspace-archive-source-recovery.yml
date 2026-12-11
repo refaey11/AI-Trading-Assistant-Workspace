@@ -19,7 +19,7 @@ jobs:
       - name: Test source-only archive extraction policy
         run: |
           python -m pip install pytest
-          python -m pytest -q tests/source_audit/test_workspace_archive_audit.py
+          python -m pytest -q tests/source_audit/test_workspace_archive_audit.py tests/source_audit/test_release_archive_audit.py
       - name: Download all three original workspace parts from GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,6 +35,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: github-workspace-source-only-recovery
-          path: workspace-source-only/
+          path: |
+            workspace-source-only/
+            workspace-volume-qa/
           if-no-files-found: error
           retention-days: 14
