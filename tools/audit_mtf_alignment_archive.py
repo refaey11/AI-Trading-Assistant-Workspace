@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import pandas as pd
 import shutil
 import tempfile
 from pathlib import Path
@@ -61,20 +62,41 @@ def main() -> None:
                 target = root / Path(info.filename).name
                 with archive.open(info) as src, target.open("wb") as dst:
                     shutil.copyfileobj(src, dst, length=1024 * 1024)
+                year = int(YEAR_PATTERN.search(Path(info.filename).name).group(1))
+                frame = pd.read_csv(target, low_memory=False)
+                field_stats = {}
+                for field in gate.REQUIRED:
+                    if field not in frame.columns:
+                        field_stats[field] = {"present": False, "rows": len(frame), "missing": len(frame), "nonnumeric": 0, "infinite": 0}
+                        continue
+                    raw = frame[field]
+                    numeric = pd.to_numeric(raw, errors="coerce")
+                    blank = raw.isna() | raw.astype("string").str.strip().eq("")
+                    nonnumeric = numeric.isna() & ~blank
+                    infinite = numeric.isin([float("inf"), float("-inf")])
+                    field_stats[field] = {
+                        "present": True,
+                        "rows": len(frame),
+                        "missing": int(blank.sum()),
+                        "nonnumeric": int(nonnumeric.sum()),
+                        "infinite": int(infinite.sum()),
+                        "finite_numeric": int((numeric.notna() & ~infinite).sum()),
+                    }
+                result = {
+                    "member": info.filename,
+                    "member_size": info.file_size,
+                    "year": year,
+                    "rows": int(len(frame)),
+                    "columns": int(len(frame.columns)),
+                    "required_field_qa": field_stats,
+                }
                 try:
-                    result = gate.inspect(target)
-                    result["member"] = info.filename
-                    result["member_size"] = info.file_size
-                    result["year"] = int(YEAR_PATTERN.search(Path(info.filename).name).group(1))
+                    gate_result = gate.inspect(target)
+                    result.update(gate_result)
                     result["status"] = "PASS"
                 except SystemExit as exc:
-                    result = {
-                        "member": info.filename,
-                        "member_size": info.file_size,
-                        "year": int(YEAR_PATTERN.search(Path(info.filename).name).group(1)),
-                        "status": "BLOCKED",
-                        "reason": str(exc),
-                    }
+                    result["status"] = "BLOCKED"
+                    result["reason"] = str(exc)
                 results.append(result)
                 target.unlink(missing_ok=True)
 
