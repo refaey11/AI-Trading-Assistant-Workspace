@@ -19,16 +19,19 @@ def test_archive_audit_skips_market_data_and_oos_payloads(tmp_path, monkeypatch)
         archive.writestr("2025/OOS_NOTES.md", "must not be opened")
         archive.writestr("../escape.py", "print('unsafe')")
         archive.writestr("src/adapter.py", "def adapt(): return None")
+        archive.writestr("snapshots/CURRENT_CONTEXT_MEMORY_READS.json", '[{"timestamp":"2025-01-01T00:00:00Z"}]')
+        archive.writestr("contracts/CONTRACT.json", '{"status":"RESEARCH_ONLY"}')
 
     report = MODULE.audit_archive(archive_path)
     extracted = {Path(path).name for path in report["extracted"]}
     actions = {row["path"]: row["action"] for row in report["members"]}
 
-    assert extracted == {"README.md", "adapter.py"}
+    assert extracted == {"README.md", "adapter.py", "CONTRACT.json"}
     assert actions["market/data.csv"] == "SKIP_MARKET_DATA_OR_BINARY"
     assert actions["market/data.csv.gz"] == "SKIP_MARKET_DATA_OR_BINARY"
     assert actions["2025/OOS_NOTES.md"] == "SKIP_UNSAFE_OR_OOS_PATH"
     assert actions["../escape.py"] == "SKIP_UNSAFE_OR_OOS_PATH"
+    assert actions["snapshots/CURRENT_CONTEXT_MEMORY_READS.json"] == "SKIP_RUNTIME_SNAPSHOT_OR_DATA_JSON"
 
 
 def test_archive_audit_never_extracts_oversized_text(tmp_path, monkeypatch):
