@@ -194,7 +194,7 @@ def audit_volume_outputs(zf: ZipFile) -> dict:
         "all_six_timeframes_present": len(files) == 6,
         "all_files_pass": all(x["status"] == "PASS" for x in files),
         "producer_python_source_found_in_archive": any(
-            x["path"].lower().endswith(".py") and "volume" in x["path"].lower()
+            x.filename.lower().endswith(".py") and "volume" in x.filename.lower()
             for x in zf.infolist()
         ),
         "raw_csv_rows_saved_to_artifact": False,
