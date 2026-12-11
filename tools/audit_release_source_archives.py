@@ -81,9 +81,10 @@ def main() -> None:
     OUT.mkdir(exist_ok=True)
     report = {
         "policy": "GITHUB_RELEASE_SOURCE_ONLY_AUDIT",
-        "market_data_payloads_opened": False,
-        "binary_models_opened": False,
-        "year_2025_or_later_members_opened": False,
+        "market_data_csv_parquet_payloads_opened": False,
+        "binary_models_or_databases_opened": False,
+        "year_labeled_oos_paths_extracted": False,
+        "runtime_snapshot_json_extracted": False,
         "assets": [],
         "missing_assets": [],
     }
