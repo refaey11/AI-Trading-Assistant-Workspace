@@ -105,6 +105,12 @@ def audit_volume_csv(zf: ZipFile, member: str) -> dict:
         reader = csv.DictReader(text)
         fields = set(reader.fieldnames or [])
         result["columns"] = list(reader.fieldnames or [])
+        required = {"volume", "previous_volume", "volume_direction", "volume_change_available", "volume_ratio_to_previous", "m1_count", "source_timeframe"}
+        missing = sorted(required - fields)
+        if missing:
+            result["status"] = "BLOCKED_SCHEMA"
+            result["missing_columns"] = missing
+            return result
         timestamp_field = "bar_close_timestamp" if "bar_close_timestamp" in fields else ("timestamp" if "timestamp" in fields else None)
         if timestamp_field is None or "volume" not in fields:
             result["status"] = "BLOCKED_SCHEMA"
@@ -167,7 +173,10 @@ def audit_volume_outputs(zf: ZipFile) -> dict:
         "files": files,
         "all_six_timeframes_present": len(files) == 6,
         "all_files_pass": all(x["status"] == "PASS" for x in files),
-        "producer_python_source_found_in_archive": False,
+        "producer_python_source_found_in_archive": any(
+            x["path"].lower().endswith(".py") and "volume" in x["path"].lower()
+            for x in zf.infolist()
+        ),
         "raw_csv_rows_saved_to_artifact": False,
         "scope": "2020-2024 only; 2025 market values are not used",
     }
