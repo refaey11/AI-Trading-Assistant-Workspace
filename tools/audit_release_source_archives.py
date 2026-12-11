@@ -58,6 +58,8 @@ def audit_archive(path: Path) -> dict:
                 record["action"] = "SKIP_UNSAFE_OR_OOS_PATH"
             elif suffix in {".csv", ".gz", ".parquet", ".feather", ".arrow", ".db", ".sqlite", ".pkl", ".pickle", ".joblib", ".npy", ".npz", ".bin", ".onnx", ".pt", ".pth", ".zip", ".7z", ".rar"}:
                 record["action"] = "SKIP_MARKET_DATA_OR_BINARY"
+            elif suffix == ".json" and not any(token in PurePosixPath(name).name.upper() for token in ("CONTRACT", "SPEC", "MANIFEST")):
+                record["action"] = "SKIP_RUNTIME_SNAPSHOT_OR_DATA_JSON"
             elif suffix not in ALLOWED:
                 record["action"] = "SKIP_UNSUPPORTED_TYPE"
             elif info.file_size > MAX_MEMBER_BYTES:
@@ -97,7 +99,8 @@ def main() -> None:
         "",
         "- Market CSV/Parquet/GZ payloads opened: **NO**",
         "- Binary models/databases opened: **NO**",
-        "- 2025+ member payloads opened: **NO**",
+        "- 2025+ member payloads opened: **NO** (all year-tagged OOS paths quarantined)",
+        "- Non-contract JSON runtime snapshots/readings: **SKIPPED**",
         "",
         "## Assets",
     ]
