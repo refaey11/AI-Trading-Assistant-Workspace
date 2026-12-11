@@ -1,0 +1,33 @@
+name: Dashboard MVP Checks
+
+on:
+  pull_request:
+    paths:
+      - "dashboard/**"
+      - "tests/dashboard/**"
+      - ".github/workflows/dashboard-mvp-checks.yml"
+  push:
+    branches:
+      - app/readonly-decision-brain-dashboard-v1
+    paths:
+      - "dashboard/**"
+      - "tests/dashboard/**"
+      - ".github/workflows/dashboard-mvp-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install pytest
+      - run: python -m pytest -q tests/dashboard
