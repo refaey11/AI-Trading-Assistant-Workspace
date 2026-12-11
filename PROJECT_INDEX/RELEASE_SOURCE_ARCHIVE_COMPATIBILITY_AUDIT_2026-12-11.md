@@ -105,3 +105,14 @@ The six allowlisted Volume V2 files were streamed for timestamp/volume QA. No ra
 Each file also contains one timestamp outside the declared 2020–2024 window. The audit read only the timestamp needed to classify that row as post-window; it skipped the row before reading its volume/OHLC values. That row is quarantined. The contract says `2025_used=false`, so the presence of the post-window timestamp is a contract/output mismatch requiring clean regeneration or a governed exclusion record.
 
 The in-window rows have positive volume, no duplicate timestamps, and no out-of-order timestamps. However, timestamps are timezone-naive for every in-window row, and the archive contains no executable Volume producer Python source. Therefore these outputs are **SOURCE FOUND / DEVELOPMENT QA EVIDENCE ONLY / NOT ADMITTED** until the timestamp timezone and the mapping from `volume_ratio_to_previous` / `volume_direction` to Market State `volume_ratio` / `volume_state` are explicitly reconciled. The zero/negative distinction is preserved; no missing value is converted to zero or to directional evidence.
+
+
+### Six-timeframe MTF Alignment annual source gate — initial result
+
+The GitHub release asset `MTF_ALIGNMENT_GBPUSD_V1.zip` was downloaded with its SHA-256 verified. Only the nine annual members explicitly named 2016–2024 were opened; 2025/2026 members were not opened.
+
+Workflow: https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/48707335499
+
+The existing canonical `BACKTEST/mtf_source_contract_gate_v1.py` was run against all nine annual files. Result: **0/9 PASS; 9/9 BLOCKED** at `M15_trend_regime` because the required numeric source field contains missing/non-numeric values. No categorical mapping, imputation, or default was applied.
+
+This resolves an ambiguity in earlier schema-only audits: the six-timeframe column family exists, but the serialized annual data does not currently satisfy the active numeric Brain contract. The exact missing-value counts across all seven required fields are being diagnosed separately; until then, Dynamic MTF remains `NOT_ADMITTED` and Gate 3C must not run a real event.
