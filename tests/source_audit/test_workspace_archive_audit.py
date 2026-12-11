@@ -24,7 +24,7 @@ def test_workspace_audit_never_opens_market_data_or_oos_members():
 def test_volume_allowlist_is_limited_to_six_2020_2024_files():
     assert len(MODULE.VOLUME_FILES) == 6
     assert all("_2020_2024.csv" in path for path in MODULE.VOLUME_FILES)
-    assert {path.rsplit("_", 3)[-3].split("/")[-1] for path in MODULE.VOLUME_FILES} or MODULE.VOLUME_FILES
+    assert {Path(path).name.split("_")[1] for path in MODULE.VOLUME_FILES} == {"M5", "M15", "M30", "H1", "H4", "D1"}
 
 
 def test_volume_csv_qa_checks_only_explicit_2020_2024_rows(tmp_path):
