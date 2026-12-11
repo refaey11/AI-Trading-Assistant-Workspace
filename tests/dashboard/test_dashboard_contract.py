@@ -7,7 +7,7 @@ HTML = Path("dashboard/index.html").read_text(encoding="utf-8")
 
 def test_dashboard_exposes_read_only_guardrails():
     for marker in (
-        "READ-ONLY", "NOT RUN", "DYNAMIC MTF", "UNAVAILABLE",
+        "READ-ONLY", "NOT RUN", "Dynamic MTF", "UNAVAILABLE",
         "NOT CONNECTED", "DISABLED", "2025 مقفول",
         "trade_signal_generated:false", "official_backtest_eligible:false",
     ):
@@ -24,7 +24,7 @@ def test_dashboard_contains_local_csv_validation_and_no_remote_upload():
 
 def test_dashboard_enforces_time_and_ohlc_checks():
     for marker in (
-        "timeMs", "timestamp", "high<Math.max", "low>Math.min",
+        "timeMs", "timestamp", "r.high<Math.max", "r.low>Math.min",
         "2024", "2016", "SIMILAR",
     ):
         if marker == "SIMILAR":
