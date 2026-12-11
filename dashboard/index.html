@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>AI Trading Assistant — Decision Brain</title>
+<style>
+:root{color-scheme:dark;--bg:#080e19;--panel:#101a2a;--panel2:#142238;--line:#263750;--text:#edf3fc;--muted:#91a4bf;--blue:#63a8ff;--green:#39c69a;--amber:#f2bd59;--red:#ff727c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#122746 0,transparent 40%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:12px}.mark{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#2876d7,#173c70);display:grid;place-items:center;font-weight:900;font-size:20px}.brand h1{font-size:19px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.pill{border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:var(--muted);font-size:12px}.pill.safe{color:#9be6c8;border-color:#24694f;background:#0d2b25}
+.banner{border:1px solid #735c2b;background:#2b2414;border-radius:14px;padding:13px 16px;margin:0 0 18px;display:flex;gap:12px;align-items:flex-start}.banner strong{color:#ffdc91}.banner p{margin:2px 0 0;color:#d5c7a6;font-size:13px}
+nav{display:flex;gap:8px;overflow:auto;padding-bottom:12px;margin-bottom:8px}nav button{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:9px 14px;white-space:nowrap;cursor:pointer}nav button.active{background:#18345a;color:white;border-color:#3469a7}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.metric .label{font-size:12px;color:var(--muted)}.metric .value{font-size:22px;font-weight:750;margin:5px 0}.metric .hint{font-size:12px;color:var(--muted)}
+.section{margin-top:18px}.section h2{font-size:16px;margin:0 0 10px}.split{display:grid;grid-template-columns:1.2fr .8fr;gap:12px}.rows{display:grid;gap:9px}.statusrow{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #223148;padding:8px 0}.statusrow:last-child{border:0}.statusrow span:first-child{color:#dce7f7}.state{font-size:11px;border-radius:7px;padding:3px 8px;font-weight:700;white-space:nowrap}.blocked{background:#40232a;color:#ffabb1}.pending{background:#3b321c;color:#ffdb8c}.ready{background:#17382f;color:#9ae7c9}.neutral{background:#243348;color:#b7cbe4}
+.muted{color:var(--muted)}.small{font-size:12px}.drop{border:1px dashed #476487;border-radius:13px;padding:18px;text-align:center;background:#0c1727}.drop input{max-width:100%;margin:12px auto}.controls{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}.controls label{font-size:12px;color:var(--muted);display:grid;gap:4px}.controls select,.controls input{background:#0a1423;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+button.primary{background:#236bc0;color:white;border:0;border-radius:9px;padding:10px 15px;cursor:pointer;font-weight:700}button.secondary{background:#1b2a40;color:#dce9fb;border:1px solid var(--line);border-radius:9px;padding:10px 15px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}.result{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:10px;background:#0a1423}.result.good{border-color:#28694e}.result.bad{border-color:#77404a}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}th,td{padding:9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{color:var(--muted);font-weight:600}
+.panel{display:none}.panel.active{display:block}.foot{margin:22px 0 8px;color:#6f839e;font-size:11px;text-align:center}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}}@media(max-width:480px){.wrap{padding:14px}.grid{gap:8px}.card{padding:12px}.metric .value{font-size:19px}.top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+ <div class="brand"><div class="mark">DB</div><div><h1>AI Trading Assistant</h1><p>Decision Brain · لوحة متابعة تشغيلية</p></div></div>
+ <div class="pill safe">READ-ONLY · لا يوجد تنفيذ صفقات</div>
+</header>
+<div class="banner"><div>⚠️</div><div><strong>وضع المراقبة فقط — لا توجد صفقات حقيقية</strong><p>هذه النسخة تعرض حالة المكونات وتفحص ملفات السوق محليًا داخل المتصفح. لا تدّعي الاتصال بـExness أو تشغيل Decision Brain تلقائيًا.</p></div></div>
+<nav aria-label="أقسام التطبيق">
+ <button class="active" data-tab="overview">نظرة عامة</button><button data-tab="market">فحص بيانات السوق</button><button data-tab="evidence">الأدلة والمصادر</button><button data-tab="system">حالة النظام</button>
+</nav>
+<section id="overview" class="panel active">
+ <div class="grid">
+  <article class="card metric"><div class="label">Decision Brain</div><div class="value">NOT RUN</div><div class="hint">لا يوجد تشغيل حي موثق الآن</div></article>
+  <article class="card metric"><div class="label">Dynamic MTF</div><div class="value" style="color:var(--amber)">NOT ADMITTED</div><div class="hint">العقد والـResolver موجودان؛ ربط الحدث والمصدر لم يُعتمد</div></article>
+  <article class="card metric"><div class="label">Volume Evidence</div><div class="value" style="color:var(--amber)">SOURCE FOUND</div><div class="hint">بيانات 2020–2024 موجودة؛ صف خارج الفترة معزول والتوقيت والربط لم يُعتمدا</div></article>
+  <article class="card metric"><div class="label">Canonical Risk</div><div class="value">3.0R</div><div class="hint">الحد الأدنى المعتمد في المسار الحالي</div></article>
+ </div>
+ <div class="split section">
+  <article class="card"><h2>بوابات القرار</h2><div class="rows">
+   <div class="statusrow"><span>Murphy — السياق والاتجاه</span><b class="state pending">يتطلب دليلًا مؤهلًا</b></div>
+   <div class="statusrow"><span>Nison — التأكيد فقط</span><b class="state pending">PASS موثق مطلوب</b></div>
+   <div class="statusrow"><span>Similarity — ذاكرة تاريخية</span><b class="state ready">منع المطابقة المستقبلية</b></div>
+   <div class="statusrow"><span>TIZ — بيانات عملية فقط</span><b class="state neutral">METADATA ONLY</b></div>
+   <div class="statusrow"><span>Risk Engine</span><b class="state ready">3R HARD CONTRACT</b></div>
+  </div></article>
+  <article class="card"><h2>حالة التشغيل</h2><div class="rows">
+   <div class="statusrow"><span>MT5 / Exness</span><b class="state blocked">NOT CONNECTED</b></div>
+   <div class="statusrow"><span>تنبيهات تلقائية</span><b class="state blocked">NOT CONNECTED</b></div>
+   <div class="statusrow"><span>التداول الحقيقي</span><b class="state blocked">DISABLED</b></div>
+   <div class="statusrow"><span>قفل بيانات 2025</span><b class="state ready">LOCKED</b></div>
+  </div><p class="small muted">التطبيق لا يخترع أسعارًا أو إشارات أو نتائج اختبار.</p></article>
+ </div>
+ <div class="card section"><h2>ابدأ بفحص ملف السوق</h2><p class="muted small">ارفع CSV تاريخي من 2016 إلى 2024. سيتم فحص بنية OHLC والتوقيت والتكرار والحجم دون إرسال الملف إلى خادم.</p><button class="primary" onclick="showTab('market')">فتح فحص البيانات</button></div>
+</section>
+<section id="market" class="panel">
+ <div class="card">
+  <h2>فحص ملف OHLC / OHLCV</h2><p class="muted small">الفحص محلي داخل المتصفح. الأعمدة المطلوبة: timestamp, open, high, low, close. volume اختياري ولا يُعتبر متاحًا إلا إذا كان موجودًا وقابلًا للاستخدام.</p>
+  <div class="controls">
+   <label>الرمز<select id="symbol"><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>USDCAD</option><option>XAUUSD</option></select></label>
+   <label>الإطار الزمني<select id="timeframe"><option>M5</option><option>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option></select></label>
+   <label>وقت الفحص (مع المنطقة الزمنية)<input id="asof" type="datetime-local"></label>
+  </div>
+  <div class="drop"><strong>اختار ملف CSV</strong><br><span class="muted small">لن يتم رفعه لأي مكان — الفحص يتم على جهازك</span><br><input id="csvfile" type="file" accept=".csv,text/csv"></div>
+  <div class="controls"><button class="primary" id="validate" disabled>افحص الملف</button><button class="secondary" id="download" disabled>تنزيل تقرير الفحص JSON</button></div>
+  <div id="validation" class="result" aria-live="polite">في انتظار اختيار ملف.</div>
+  <div id="preview" class="tablewrap"></div>
+ </div>
+</section>
+<section id="evidence" class="panel">
+ <div class="grid">
+  <article class="card"><div class="label">Dynamic MTF</div><div class="value" style="color:var(--amber)">CONTRACT + RESOLVER FOUND</div><p class="small muted">العقد والـResolver موجودان؛ 9/9 ملفات تمر بعد استبعاد Warm-up الأولي فقط؛ الربط لم يُعتمد.</p></article>
+  <article class="card"><div class="label">Market Structure</div><div class="value">FEATURE ARCHIVES</div><p class="small muted">أرشيفات خصائص تاريخية تم استعادتها؛ ليست بديلًا تلقائيًا عن OHLC الخام.</p></article>
+  <article class="card"><div class="label">Volume</div><div class="value" style="color:var(--amber)">2020–24 SOURCE FOUND</div><p class="small muted">TitanFX M1-derived outputs موجودة لستة أطر؛ صف خارج الفترة معزول، وكل التوقيتات بلا منطقة زمنية، ومواءمة Market State لم تُعتمد.</p></article>
+  <article class="card"><div class="label">Raw H1</div><div class="value" style="color:var(--red)">NOT ADMITTED</div><p class="small muted">لا يوجد حتى الآن ملف H1 مكتمل ومثبت المصدر مقبول لتشغيل Gate 3C.</p></article>
+ </div>
+ <div class="card section"><h2>قواعد الحوكمة</h2><div class="rows">
+  <div class="statusrow"><span>Murphy</span><span class="muted small">مصدر الاتجاه والسياق الأساسي</span></div>
+  <div class="statusrow"><span>Nison</span><span class="muted small">تأكيد أو تناقض فقط</span></div>
+  <div class="statusrow"><span>Trading in the Zone</span><span class="muted small">بيانات نفسية/عملية فقط</span></div>
+  <div class="statusrow"><span>Similarity</span><span class="muted small">دليل تاريخي فقط — لا يحدد الاتجاه</span></div>
+  <div class="statusrow"><span>Risk</span><span class="muted small">بوابة إلزامية — 3R كحد أدنى</span></div>
+ </div></div>
+</section>
+<section id="system" class="panel">
+ <div class="card"><h2>مكونات التطبيق</h2><div class="rows">
+  <div class="statusrow"><span>واجهة Dashboard</span><b class="state ready">AVAILABLE</b></div>
+  <div class="statusrow"><span>فحص CSV محلي</span><b class="state ready">AVAILABLE</b></div>
+  <div class="statusrow"><span>Decision Brain API</span><b class="state blocked">NOT WIRED</b></div>
+  <div class="statusrow"><span>MT5 read-only connector</span><b class="state blocked">NOT CONNECTED</b></div>
+  <div class="statusrow"><span>التنبيهات / المراقبة المستمرة</span><b class="state blocked">NOT WIRED</b></div>
+  <div class="statusrow"><span>إرسال الأوامر</span><b class="state blocked">DISABLED BY DESIGN</b></div>
+ </div></div>
+ <div class="card section"><h2>ما الذي يلزم للانتقال للتشغيل؟</h2><ol class="small muted"><li>استعادة مصدر MTF وVolume الأصليين والتحقق من البصمة والتغطية.</li><li>مصدر OHLC/H1 موثق وملائم لعقد السوق الحالي.</li><li>ربط API ببوابات Decision Brain الحالية دون إعادة بنائها.</li><li>اختبار read-only مع MT5 ومراقبة التنبيهات.</li><li>اجتياز اختبارات الأمان والحوكمة قبل أي صلاحية تنفيذ.</li></ol></div>
+</section>
+<footer class="foot">Decision Brain · Read-only MVP · لا تمثل هذه اللوحة توصية استثمارية أو تنفيذًا آليًا.</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);let selectedFile=null,lastReport=null;
+function showTab(name){document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===name))}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+$("csvfile").addEventListener("change",e=>{selectedFile=e.target.files[0]||null;$("validate").disabled=!selectedFile;$("validation").textContent=selectedFile?("تم اختيار: "+selectedFile.name):"في انتظار اختيار ملف.";});
+function parseCSV(text){const rows=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){field+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===","&&!quoted){row.push(field);field="";}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&n==="\n")i++;row.push(field);if(row.some(v=>v.trim()!==""))rows.push(row);row=[];field="";}else field+=c;}if(field.length||row.length){row.push(field);rows.push(row);}return rows;}
+function timeMs(value){const s=String(value||"").trim();if(!/(Z|[+-]\d{2}:?\d{2})$/i.test(s))return NaN;return Date.parse(s);}
+$("validate").addEventListener("click",async()=>{if(!selectedFile)return;const out=$("validation");out.textContent="جاري الفحص محليًا...";try{const raw=await selectedFile.text();const parsed=parseCSV(raw);if(parsed.length<2)throw Error("الملف فارغ أو لا يحتوي صفوف بيانات.");const headers=parsed[0].map(x=>x.trim().toLowerCase());const idx={};headers.forEach((h,i)=>idx[h]=i);const required=["timestamp","open","high","low","close"];const missing=required.filter(k=>idx[k]===undefined);if(missing.length)throw Error("أعمدة ناقصة: "+missing.join(", "));const rows=parsed.slice(1).map((r,i)=>({line:i+2,ts:timeMs(r[idx.timestamp]),stamp:String(r[idx.timestamp]||"").trim(),open:Number(r[idx.open]),high:Number(r[idx.high]),low:Number(r[idx.low]),close:Number(r[idx.close]),volume:idx.volume===undefined?null:Number(r[idx.volume])}));const errors=[],warnings=[];let previous=-Infinity,duplicates=0,zeroVolume=0,missingVolume=0;const seen=new Set();const asofValue=$("asof").value;const asof=asofValue?new Date(asofValue).getTime():Date.now();for(const r of rows){if(!Number.isFinite(r.ts)){errors.push("سطر "+r.line+": توقيت غير صالح أو بلا منطقة زمنية.");continue;}const year=new Date(r.ts).getUTCFullYear();if(year<2016||year>2024)errors.push("سطر "+r.line+": خارج نطاق التطوير المسموح 2016–2024 (2025 مقفول).");if(seen.has(r.ts))duplicates++;if(r.ts<previous)errors.push("سطر "+r.line+": الترتيب الزمني غير تصاعدي.");previous=r.ts;seen.add(r.ts);if(![r.open,r.high,r.low,r.close].every(Number.isFinite))errors.push("سطر "+r.line+": قيمة OHLC غير رقمية.");else if([r.open,r.high,r.low,r.close].some(v=>v<=0))errors.push("سطر "+r.line+": أسعار OHLC يجب أن تكون موجبة.");else if(r.high<Math.max(r.open,r.close)||r.low>Math.min(r.open,r.close)||r.high<r.low)errors.push("سطر "+r.line+": تناقض في OHLC.");if(r.ts>asof)errors.push("سطر "+r.line+": شمعة أحدث من وقت الفحص.");if(r.volume===null||!Number.isFinite(r.volume))missingVolume++;else if(r.volume<=0)zeroVolume++;}if(duplicates)errors.push("عدد التوقيتات المكررة: "+duplicates);const volumeAvailable=idx.volume!==undefined&&missingVolume===0&&zeroVolume===0; if(!volumeAvailable)warnings.push("Volume غير متاح كدليل صالح (مفقود أو صفر/غير صالح).");if(!asofValue)warnings.push("لم تحدد وقت فحص؛ استُخدم وقت الجهاز الحالي.");if(errors.length>100)warnings.push("تم اختصار عرض الأخطاء إلى أول 100.");const report={status:errors.length?"NEEDS_REVIEW":"SOURCE_QA_ONLY",symbol:$("symbol").value,timeframe:$("timeframe").value,as_of_local:asofValue||null,rows:rows.length,first_timestamp:rows[0]?.stamp||null,last_timestamp:rows[rows.length-1]?.stamp||null,volume_available:volumeAvailable,volume_zero_rows:zeroVolume,volume_missing_or_invalid_rows:missingVolume,duplicate_timestamps:duplicates,errors:errors.slice(0,100),warnings,decision_brain:"NOT_RUN",trade_signal_generated:false,official_backtest_eligible:false};lastReport=report;out.className="result "+(errors.length?"bad":"good");out.innerHTML="<strong>"+(errors.length?"NEEDS REVIEW":"SOURCE QA ONLY — لا توجد إشارة تداول")+"</strong><p>الرمز: "+report.symbol+" · الإطار: "+report.timeframe+" · الصفوف: "+report.rows+"</p><p>الحجم: "+(volumeAvailable?"موجود مبدئيًا — غير معتمد قبل فحص المصدر":"غير متاح")+"</p><p>الأخطاء: "+errors.length+" · التحذيرات: "+warnings.length+"</p>"+(errors.length?"<ul>"+errors.slice(0,8).map(x=>"<li>"+escapeHTML(x)+"</li>").join("")+"</ul>":"<p>لم تظهر أخطاء بنيوية أساسية. هذا لا يعني اعتماد المصدر أو تشغيل Decision Brain.</p>")+(warnings.length?"<p>"+warnings.map(escapeHTML).join(" · ")+"</p>":"");$("download").disabled=false;const preview=rows.slice(0,5);$("preview").innerHTML="<table><thead><tr><th>Timestamp</th><th>Open</th><th>High</th><th>Low</th><th>Close</th></tr></thead><tbody>"+preview.map(r=>"<tr><td>"+escapeHTML(r.stamp)+"</td><td>"+r.open+"</td><td>"+r.high+"</td><td>"+r.low+"</td><td>"+r.close+"</td></tr>").join("")+"</tbody></table>";}catch(err){lastReport=null;out.className="result bad";out.textContent="تعذر فحص الملف: "+err.message;$("download").disabled=true;}});
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("download").addEventListener("click",()=>{if(!lastReport)return;const blob=new Blob([JSON.stringify(lastReport,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="market-data-qa-report.json";a.click();URL.revokeObjectURL(url);});
+</script>
+</body></html>

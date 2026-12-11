@@ -1,0 +1,45 @@
+name: GitHub Release Source Archive Audit
+
+on:
+  pull_request:
+    paths:
+      - "tools/audit_release_source_archives.py"
+      - ".github/workflows/release-source-archive-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-only-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test source-only extraction safeguards
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests/source_audit
+      - name: Download named source archives from GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-archives
+          gh release download workspace-v1 --repo "$GITHUB_REPOSITORY" --dir release-archives \
+            --pattern "MURPHY_REFRESH_V1.2.zip" \
+            --pattern "MURPHY_EVALUATORS_V1.2.zip" \
+            --pattern "AI_Trading_Assistant_NISON_CANDLE_CONFIRMATION_V1.zip" \
+            --pattern "AI_Trading_Assistant_NISON_CONTEXT_ENGINE_V1.zip" \
+            --pattern "AI_Trading_Assistant_MARKET_STATE_READER_V1.zip" \
+            --pattern "AI_Trading_Assistant_MULTI_TIMEFRAME_READER_V1.zip" \
+            --pattern "AI_Trading_Assistant_HISTORICAL_CONTEXT_MEMORY_V1.zip" \
+            --pattern "AI_Trading_Assistant_HISTORICAL_OUTCOME_MEMORY_V1.zip"
+      - name: Inventory ZIP members and extract only source/docs
+        run: python tools/audit_release_source_archives.py
+      - name: Upload source-only audit artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-release-source-only-audit
+          path: source-audit/
+          if-no-files-found: error
+          retention-days: 14

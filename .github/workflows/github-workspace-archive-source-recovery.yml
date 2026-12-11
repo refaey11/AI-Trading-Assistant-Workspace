@@ -1,0 +1,42 @@
+name: GitHub Workspace Archive Source Recovery
+
+on:
+  pull_request:
+    paths:
+      - "tools/audit_gbpusd_workspace_archive.py"
+      - ".github/workflows/github-workspace-archive-source-recovery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-only-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test source-only archive extraction policy
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests/source_audit/test_workspace_archive_audit.py tests/source_audit/test_release_archive_audit.py
+      - name: Download all three original workspace parts from GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p workspace-archive-audit/parts
+          gh release download workspace-v1 --repo "$GITHUB_REPOSITORY" --dir workspace-archive-audit/parts \
+            --pattern "GBPUSD_RULE_EVALUATOR_V2_WORKSPACE_PART_01_OF_03.zip.part" \
+            --pattern "GBPUSD_RULE_EVALUATOR_V2_WORKSPACE_PART_02_OF_03.zip.part" \
+            --pattern "GBPUSD_RULE_EVALUATOR_V2_WORKSPACE_PART_03_OF_03.zip.part"
+      - name: Reconstruct archive and verify each release-part SHA-256
+        run: python tools/audit_gbpusd_workspace_archive.py
+      - name: Upload source-only recovery artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-workspace-source-only-recovery
+          path: |
+            workspace-source-only/
+            workspace-volume-qa/
+          if-no-files-found: error
+          retention-days: 14
