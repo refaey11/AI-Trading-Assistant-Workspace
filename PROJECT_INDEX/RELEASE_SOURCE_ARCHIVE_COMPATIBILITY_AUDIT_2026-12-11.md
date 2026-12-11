@@ -116,3 +116,25 @@ Workflow: https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/run
 The existing canonical `BACKTEST/mtf_source_contract_gate_v1.py` was run against all nine annual files. Result: **0/9 PASS; 9/9 BLOCKED** at `M15_trend_regime` because the required numeric source field contains missing/non-numeric values. No categorical mapping, imputation, or default was applied.
 
 This resolves an ambiguity in earlier schema-only audits: the six-timeframe column family exists, but the serialized annual data does not currently satisfy the active numeric Brain contract. The exact missing-value counts across all seven required fields are being diagnosed separately; until then, Dynamic MTF remains `NOT_ADMITTED` and Gate 3C must not run a real event.
+
+
+### MTF warm-up exclusion diagnostic — 2026-12-11
+
+Workflow: https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/48707606862  
+Artifact ID: `16484234289`
+
+The diagnostic confirmed that **all missing required MTF values are confined to a leading warm-up prefix** in each of the nine 2016–2024 annual files. There are zero incomplete rows after the first complete row. No value was imputed or rewritten.
+
+| Year | Total rows | Leading warm-up rows excluded | Complete rows | Complete-row canonical gate |
+|---|---:|---:|---:|---|
+| 2016 | 74,677 | 84 | 74,593 | PASS |
+| 2017 | 74,478 | 264 | 74,214 | PASS |
+| 2018 | 74,696 | 84 | 74,612 | PASS |
+| 2019 | 74,530 | 83 | 74,447 | PASS |
+| 2020 | 74,826 | 288 | 74,538 | PASS |
+| 2021 | 74,806 | 288 | 74,518 | PASS |
+| 2022 | 74,511 | 288 | 74,223 | PASS |
+| 2023 | 74,252 | 288 | 73,964 | PASS |
+| 2024 | 74,825 | 288 | 74,537 | PASS |
+
+Interpretation: the annual files are structurally usable **only after a governed leading-warmup exclusion**. The original strict whole-file gate still reports BLOCKED because it rejects any NaN in the file. A production adapter must encode the proven policy explicitly: exclude only the leading rows until all seven required numeric fields are finite; fail closed if any required field becomes missing later; never impute or default. This QA does not yet authorize Dynamic MTF because role mapping, source freshness/as-of, and canonical Brain wiring remain open.
