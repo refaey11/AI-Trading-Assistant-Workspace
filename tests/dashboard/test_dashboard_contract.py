@@ -7,7 +7,7 @@ HTML = Path("dashboard/index.html").read_text(encoding="utf-8")
 
 def test_dashboard_exposes_read_only_guardrails():
     for marker in (
-        "READ-ONLY", "NOT RUN", "Dynamic MTF", "UNAVAILABLE",
+        "READ-ONLY", "NOT RUN", "Dynamic MTF", "SOURCE FOUND",
         "NOT CONNECTED", "DISABLED", "2025 مقفول",
         "trade_signal_generated:false", "official_backtest_eligible:false",
     ):
