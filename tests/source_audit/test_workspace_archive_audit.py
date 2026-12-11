@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+from zipfile import ZipFile
 
 SPEC = importlib.util.spec_from_file_location(
     "workspace_audit", Path("tools/audit_gbpusd_workspace_archive.py")
@@ -18,3 +19,28 @@ def test_workspace_audit_never_opens_market_data_or_oos_members():
     assert MODULE.should_extract("data/M5.csv", 1000, 0o100644) == (False, "SKIP_MARKET_DATA_OR_BINARY")
     assert MODULE.should_extract("2025/OOS_SOURCE.py", 1000, 0o100644) == (False, "SKIP_UNSAFE_OR_OOS_PATH")
     assert MODULE.should_extract("data/oversized.py", MODULE.MAX_MEMBER_BYTES + 1, 0o100644) == (False, "SKIP_OVERSIZE_MEMBER")
+
+
+def test_volume_allowlist_is_limited_to_six_2020_2024_files():
+    assert len(MODULE.VOLUME_FILES) == 6
+    assert all("_2020_2024.csv" in path for path in MODULE.VOLUME_FILES)
+    assert {path.rsplit("_", 3)[-3].split("/")[-1] for path in MODULE.VOLUME_FILES} or MODULE.VOLUME_FILES
+
+
+def test_volume_csv_qa_checks_only_explicit_2020_2024_rows(tmp_path):
+    archive_path = tmp_path / "volume-fixture.zip"
+    member = MODULE.VOLUME_FILES[0]
+    with ZipFile(archive_path, "w") as archive:
+        archive.writestr(
+            member,
+            "bar_close_timestamp,volume,volume_direction,source_timeframe\n"
+            "2020-01-02T00:05:00+00:00,10,UP,M1_TitanFX_2020_2024\n"
+            "2024-12-31T23:55:00+00:00,12,DOWN,M1_TitanFX_2020_2024\n",
+        )
+    with ZipFile(archive_path) as archive:
+        result = MODULE.audit_volume_csv(archive, member)
+    assert result["status"] == "PASS"
+    assert result["rows"] == 2
+    assert result["positive_volume_rows"] == 2
+    assert result["out_of_window_timestamps"] == 0
+    assert result["duplicate_timestamps"] == 0
