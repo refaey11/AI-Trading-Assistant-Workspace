@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import numpy as np
 import pandas as pd
 import shutil
 import tempfile
@@ -36,6 +37,16 @@ def load_gate():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def complete_row_mask(frame, required):
+    mask = pd.Series(True, index=frame.index)
+    for field in required:
+        if field not in frame.columns:
+            return pd.Series(False, index=frame.index)
+        numeric = pd.to_numeric(frame[field], errors="coerce")
+        mask &= numeric.notna() & np.isfinite(numeric)
+    return mask
 
 
 def main() -> None:
@@ -90,6 +101,27 @@ def main() -> None:
                     "columns": int(len(frame.columns)),
                     "required_field_qa": field_stats,
                 }
+                complete = complete_row_mask(frame, gate.REQUIRED)
+                first_complete = int(np.flatnonzero(complete.to_numpy())[0]) if complete.any() else None
+                incomplete_after_first = int((~complete.iloc[first_complete:]).sum()) if first_complete is not None else int(len(frame))
+                result["complete_rows"] = int(complete.sum())
+                result["excluded_incomplete_rows"] = int((~complete).sum())
+                result["first_complete_row_index"] = first_complete
+                result["incomplete_rows_after_first_complete"] = incomplete_after_first
+                result["leading_warmup_only"] = bool(complete.any() and incomplete_after_first == 0)
+                if complete.any():
+                    complete_path = target.with_name(target.stem + "_complete_only.csv")
+                    frame.loc[complete].to_csv(complete_path, index=False)
+                    try:
+                        complete_gate = gate.inspect(complete_path)
+                        result["complete_row_gate_status"] = "PASS"
+                        result["complete_row_gate"] = complete_gate
+                    except SystemExit as exc:
+                        result["complete_row_gate_status"] = "BLOCKED"
+                        result["complete_row_gate_reason"] = str(exc)
+                    complete_path.unlink(missing_ok=True)
+                else:
+                    result["complete_row_gate_status"] = "NO_COMPLETE_ROWS"
                 try:
                     gate_result = gate.inspect(target)
                     result.update(gate_result)
