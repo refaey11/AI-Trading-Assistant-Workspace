@@ -197,7 +197,7 @@ def run_events(
               for key in ("PASS", "NO_TRADE", "BLOCKED", "RESEARCH_ONLY")}
     return {
         "runner": "decision_brain_offline_event_runner_v1",
-        "status": "PASS" if results and counts["BLOCKED"] == 0 else "BLOCKED",
+        "status": ("BLOCKED" if not results or counts["BLOCKED"] else ("RESEARCH_ONLY" if counts["RESEARCH_ONLY"] else "PASS")),
         "event_count": len(results),
         "counts": counts,
         "results": results,
