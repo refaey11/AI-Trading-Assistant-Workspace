@@ -30,6 +30,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run isolated feature contract tests
+      - name: Run all isolated strategy contract tests
         run: |
-          python -m unittest discover -s STRATEGY_V1 -p "test_adaptive_multi_evidence_features_v1.py" -v
+          python -m unittest discover -s STRATEGY_V1 -p "test_*.py" -v
