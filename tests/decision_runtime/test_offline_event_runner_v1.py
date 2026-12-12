@@ -117,3 +117,19 @@ def test_research_diagnostic_requires_canonical_three_r():
         research_assessor=lambda row: {"directional_bias": "bullish"},
     )
     assert result["counts"]["BLOCKED"] == 1
+
+
+def test_recovered_brain_assessor_loads_and_returns_market_assessment():
+    assess = runner.load_research_assessor()
+    result = assess({
+        "mtf_trend_score": 0.4,
+        "M5_trend_regime": 0.3,
+        "M15_trend_regime": 0.3,
+        "M30_trend_regime": 0.2,
+        "H1_trend_regime": 0.4,
+        "H4_trend_regime": 0.5,
+        "D1_trend_regime": 0.6,
+        "volume_available": False,
+    })
+    assert result["directional_bias"] == "bullish"
+    assert "Volume confirmation is unavailable for this historical regime." in result["no_trade_reasons"]
