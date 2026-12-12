@@ -28,3 +28,31 @@ def test_missing_source_member_fails_closed(tmp_path):
     result=module.audit_source_dir(tmp_path,verify_hashes=False,strict_expected_rows=False)
     assert result["status"]=="SOURCE_ARTIFACT_INCOMPLETE"
     assert result["oos_2025_locked"] is True
+
+
+def test_mtf_missing_warmup_rows_are_not_misclassified_as_nonnumeric(tmp_path):
+    path=tmp_path/"mtf.csv"
+    headers=["timestamp",*module.MTF_FIELDS]
+    first={"timestamp":"2016-01-01 00:00:00",**{field:"1" for field in module.MTF_FIELDS}}
+    first["D1_trend_regime"]=""
+    second={"timestamp":"2016-01-01 00:05:00",**{field:"1" for field in module.MTF_FIELDS}}
+    write_csv(path,headers,[first,second])
+    result=module.summarize(path,"mtf")
+    assert result["rows"]==2
+    assert result["blank_fields"]["D1_trend_regime"]==1
+    assert result["nonnumeric_fields"]=={}
+    assert result["complete_rows"]==1
+    assert result["first_complete_row_index"]==1
+    assert result["incomplete_rows_after_first_complete"]==0
+    assert result["leading_warmup_only"] is True
+
+
+def test_mtf_non_numeric_token_is_distinguished_from_missing_warmup(tmp_path):
+    path=tmp_path/"mtf.csv"
+    headers=["timestamp",*module.MTF_FIELDS]
+    row={"timestamp":"2016-01-01 00:00:00",**{field:"1" for field in module.MTF_FIELDS}}
+    row["M15_trend_regime"]="UNKNOWN"
+    write_csv(path,headers,[row])
+    result=module.summarize(path,"mtf")
+    assert result["nonnumeric_fields"]["M15_trend_regime"]==1
+    assert result["leading_warmup_only"] is False
