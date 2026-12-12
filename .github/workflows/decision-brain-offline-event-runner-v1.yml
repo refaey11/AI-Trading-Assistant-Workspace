@@ -41,7 +41,7 @@ jobs:
       - run: python BACKTEST/governed_runner_safety_audit_v1.py --output /tmp/governed-runner-safety-audit.json
       - name: Download retained 2016-2024 governed source artifact from GitHub Actions
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: gh run download 35806971916 --repo "$GITHUB_REPOSITORY" --name governed-78-rule-development-backtest --dir /tmp/governed-source
       - name: Audit allowlisted historical source members (2025/2026 payloads excluded)
         run: python BACKTEST/historical_source_artifact_admission_v1.py --source-dir /tmp/governed-source --output /tmp/historical-source-admission.json
