@@ -3,14 +3,18 @@ on:
   pull_request:
     paths:
       - "RUNTIME/DECISION_RUNTIME_V1/offline_event_runner_v1.py"
+      - "RUNTIME/DECISION_RUNTIME_V1/market_state_fixture_diagnostic_v1.py"
       - "tests/decision_runtime/test_offline_event_runner_v1.py"
+      - "tests/decision_runtime/test_market_state_fixture_diagnostic_v1.py"
       - ".github/workflows/decision-brain-offline-event-runner-v1.yml"
   push:
     branches:
       - "bot/decision-brain-offline-event-runner-v1"
     paths:
       - "RUNTIME/DECISION_RUNTIME_V1/offline_event_runner_v1.py"
+      - "RUNTIME/DECISION_RUNTIME_V1/market_state_fixture_diagnostic_v1.py"
       - "tests/decision_runtime/test_offline_event_runner_v1.py"
+      - "tests/decision_runtime/test_market_state_fixture_diagnostic_v1.py"
       - ".github/workflows/decision-brain-offline-event-runner-v1.yml"
 jobs:
   offline-runner-contract:
@@ -21,4 +25,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pytest pandas
-      - run: python -m pytest -q tests/decision_runtime/test_offline_event_runner_v1.py
+      - run: python -m pytest -q tests/decision_runtime/test_offline_event_runner_v1.py tests/decision_runtime/test_market_state_fixture_diagnostic_v1.py
+      - run: python RUNTIME/DECISION_RUNTIME_V1/market_state_fixture_diagnostic_v1.py --output /tmp/market-state-fixture-diagnostic.json
