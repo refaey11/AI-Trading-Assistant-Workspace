@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "BACKTEST" / "GOVERNED_E2E_RUNNER_V1.py"
 REQUIRED_SOURCE_PATHS = {
     "h1": ROOT / "artifacts/raw/h1.csv",
