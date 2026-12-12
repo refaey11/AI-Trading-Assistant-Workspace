@@ -1,0 +1,35 @@
+name: Adaptive Multi-Evidence Strategy V1 Research Feature Tests
+
+on:
+  push:
+    branches:
+      - strategy/adaptive-multi-evidence-v1-audit
+    paths:
+      - "STRATEGY_V1/**"
+      - ".github/workflows/adaptive-multi-evidence-v1-tests.yml"
+  pull_request:
+    branches:
+      - strategy/adaptive-multi-evidence-v1-audit
+    paths:
+      - "STRATEGY_V1/**"
+      - ".github/workflows/adaptive-multi-evidence-v1-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research-feature-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated strategy branch
+        uses: actions/checkout@v4
+        with:
+          ref: strategy/adaptive-multi-evidence-v1-audit
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run all isolated strategy contract tests
+        run: |
+          python -m unittest discover -s STRATEGY_V1 -p "test_*.py" -v
