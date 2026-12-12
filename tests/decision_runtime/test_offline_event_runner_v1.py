@@ -54,3 +54,66 @@ def test_missing_source_evidence_stays_blocked_by_existing_gate():
     }])
     assert result["counts"]["BLOCKED"] == 1
     assert result["results"][0]["result"]["stage"] == "MTF"
+
+
+def complete_diagnostic_event():
+    fields = {
+        "mtf_trend_score": 0.4,
+        "M5_trend_regime": 0.3,
+        "M15_trend_regime": 0.3,
+        "M30_trend_regime": 0.2,
+        "H1_trend_regime": 0.4,
+        "H4_trend_regime": 0.5,
+        "D1_trend_regime": 0.6,
+    }
+    return {
+        "symbol": "GBPUSD",
+        "query_as_of": "2024-06-01T10:00:00Z",
+        "brain_row": fields,
+        "murphy": {"authoritative": True, "status": "PASS", "direction": "BUY",
+                   "pass_rule_id": "MURPHY_0003", "rows": [{"source_rule_id": "MURPHY_0003"}]},
+        "nison": {"authoritative": True, "confirmation": "PASS", "rows": [{"source_rule_id": "NISON_0001"}]},
+        "risk": {"authoritative": True, "risk_pass": True, "rr": 3.0},
+    }
+
+
+def test_dynamic_mtf_block_uses_non_executable_research_diagnostic():
+    event = complete_diagnostic_event()
+    result = runner.run_events(
+        [event],
+        gate_runner=lambda _: {"gate3c": "BLOCKED", "stage": "DYNAMIC_MTF",
+                               "reason": "DYNAMIC_MTF_RUNTIME_NOT_AUTHORIZED"},
+        research_assessor=lambda row: {"directional_bias": "bullish", "no_trade_reasons": []},
+    )
+    assert result["status"] == "RESEARCH_ONLY"
+    assert result["counts"]["RESEARCH_ONLY"] == 1
+    row = result["results"][0]["result"]
+    assert row["gate3c"] == "BLOCKED"
+    assert row["research_diagnostic"]["final_trade_decision"] == "NO_TRADE"
+    assert row["research_diagnostic"]["trade_authorized"] is False
+    assert row["research_diagnostic"]["market_assessment"]["directional_bias"] == "bullish"
+
+
+def test_research_diagnostic_never_runs_without_authoritative_risk():
+    event = complete_diagnostic_event()
+    event["risk"]["authoritative"] = False
+    result = runner.run_events(
+        [event],
+        gate_runner=lambda _: {"gate3c": "BLOCKED", "stage": "DYNAMIC_MTF",
+                               "reason": "DYNAMIC_MTF_RUNTIME_NOT_AUTHORIZED"},
+        research_assessor=lambda row: {"directional_bias": "bullish"},
+    )
+    assert result["counts"]["BLOCKED"] == 1
+    assert result["results"][0]["result"]["reason"] == "DYNAMIC_MTF_RUNTIME_NOT_AUTHORIZED"
+
+
+def test_research_diagnostic_requires_canonical_three_r():
+    event = complete_diagnostic_event()
+    event["risk"]["rr"] = 2.0
+    result = runner.run_events(
+        [event],
+        gate_runner=lambda _: {"gate3c": "BLOCKED", "stage": "DYNAMIC_MTF",
+                               "reason": "DYNAMIC_MTF_RUNTIME_NOT_AUTHORIZED"},
+        research_assessor=lambda row: {"directional_bias": "bullish"},
+    )
+    assert result["counts"]["BLOCKED"] == 1
