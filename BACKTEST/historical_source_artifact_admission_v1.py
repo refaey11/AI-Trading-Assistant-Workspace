@@ -4,7 +4,7 @@ are deliberately not opened because their source bundle also contains 2025.
 MTF 2025/2026 members are listed but never read.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, json, re
+import argparse, csv, hashlib, json, math, re
 from collections import Counter
 from pathlib import Path
 
@@ -35,7 +35,8 @@ def explicit_tz(value):
     return bool(re.search(r"(?:Z|[+-]\d{2}:\d{2})$",value.strip()))
 
 def summarize(path,kind):
-    rows=naive=0; ids=set(); statuses=Counter(); blanks=Counter()
+    rows=naive=0; ids=set(); statuses=Counter(); blanks=Counter(); nonnumeric=Counter()
+    complete_rows=0; first_complete=None; incomplete_after_first=0
     first=last=None
     with path.open("r",encoding="utf-8-sig",newline="") as f:
         reader=csv.DictReader(f); columns=reader.fieldnames or []
@@ -43,20 +44,47 @@ def summarize(path,kind):
         missing=sorted(required-set(columns))
         if missing: raise ValueError(f"{path}: missing columns {missing}")
         for row in reader:
-            rows+=1; ts=(row.get("timestamp") or "").strip()
+            row_index=rows; rows+=1; ts=(row.get("timestamp") or "").strip()
             if ts and not explicit_tz(ts): naive+=1
             if first is None:first=ts
             last=ts
             if kind=="mtf":
+                row_complete=True
                 for field in MTF_FIELDS:
-                    if not (row.get(field) or "").strip():blanks[field]+=1
+                    raw=(row.get(field) or "").strip()
+                    if not raw:
+                        blanks[field]+=1; row_complete=False
+                    else:
+                        try:
+                            value=float(raw)
+                            if not math.isfinite(value): nonnumeric[field]+=1; row_complete=False
+                        except (TypeError,ValueError):
+                            nonnumeric[field]+=1; row_complete=False
+                if row_complete:
+                    complete_rows+=1
+                    if first_complete is None:first_complete=row_index
+                elif first_complete is not None:
+                    incomplete_after_first+=1
             elif kind=="murphy":
                 ids.update(x.strip() for x in (row.get("source_rule_id") or "").split("|") if x.strip())
                 if row.get("status"):statuses[row["status"].strip()]+=1
             else:
                 if row.get("rule_id"):ids.add(row["rule_id"].strip())
                 if row.get("status"):statuses[row["status"].strip()]+=1
-    return {"rows":rows,"naive_timestamps":naive,"distinct_rule_ids":len(ids) if kind!="mtf" else None,"rule_ids":sorted(ids) if kind!="mtf" else None,"status_counts":dict(statuses) if kind!="mtf" else None,"blank_fields":dict(blanks) if kind=="mtf" else None,"columns_present":{x:x in columns for x in MTF_FIELDS} if kind=="mtf" else None,"first_timestamp":first,"last_timestamp":last}
+    return {
+      "rows":rows,"naive_timestamps":naive,
+      "distinct_rule_ids":len(ids) if kind!="mtf" else None,
+      "rule_ids":sorted(ids) if kind!="mtf" else None,
+      "status_counts":dict(statuses) if kind!="mtf" else None,
+      "blank_fields":dict(blanks) if kind=="mtf" else None,
+      "nonnumeric_fields":dict(nonnumeric) if kind=="mtf" else None,
+      "columns_present":{x:x in columns for x in MTF_FIELDS} if kind=="mtf" else None,
+      "complete_rows":complete_rows if kind=="mtf" else None,
+      "first_complete_row_index":first_complete if kind=="mtf" else None,
+      "incomplete_rows_after_first_complete":incomplete_after_first if kind=="mtf" else None,
+      "leading_warmup_only":(first_complete is not None and incomplete_after_first==0) if kind=="mtf" else None,
+      "first_timestamp":first,"last_timestamp":last
+    }
 
 def audit_source_dir(source_dir,verify_hashes=True,strict_expected_rows=True):
     root=source_dir.resolve()
@@ -75,15 +103,20 @@ def audit_source_dir(source_dir,verify_hashes=True,strict_expected_rows=True):
     mtf_rows=sum(payloads[x]["rows"] for x in safe if x.startswith("mtf/"))
     murphy=payloads["murphy/MURPHY_2016_2024_FULL_EVIDENCE.csv"]; nison=payloads["nison/NISON_2016_2024_FULL_EVIDENCE.csv"]
     counts_match=mtf_rows==EXPECTED_ROWS["mtf_rows"] and murphy["rows"]==EXPECTED_ROWS["murphy_rows"] and nison["rows"]==EXPECTED_ROWS["nison_rows"]
-    status="SOURCE_ROW_COUNT_MISMATCH" if strict_expected_rows and not counts_match else ("SOURCE_HASH_MISMATCH" if mismatches else "SOURCE_RECOVERED_BUT_NOT_ADMITTED")
+    status="SOURCE_ROW_COUNT_MISMATCH" if strict_expected_rows and not counts_match else ("SOURCE_HASH_MISMATCH" if mismatches else "PENDING_MTF_NUMERIC_CHECK")
     mtf_naive=sum(payloads[x]["naive_timestamps"] for x in safe if x.startswith("mtf/"))
     mtf_blanks=sum(sum((payloads[x]["blank_fields"] or {}).values()) for x in safe if x.startswith("mtf/"))
+    mtf_nonnumeric=sum(sum((payloads[x]["nonnumeric_fields"] or {}).values()) for x in safe if x.startswith("mtf/"))
+    mtf_complete_rows=sum(payloads[x]["complete_rows"] or 0 for x in safe if x.startswith("mtf/"))
+    mtf_incomplete_after_first=sum(payloads[x]["incomplete_rows_after_first_complete"] or 0 for x in safe if x.startswith("mtf/"))
+    if status=="PENDING_MTF_NUMERIC_CHECK":
+        status="SOURCE_NUMERIC_TOKEN_FAILURE" if mtf_nonnumeric else "SOURCE_RECOVERED_BUT_NOT_ADMITTED"
     return {
       "audit":"historical_source_artifact_admission_v1","status":status,
       "source_artifact":{"workflow_run_id":35806971916,"workflow_run_url":"https://github.com/refaey11/AI-Trading-Assistant-Workspace/actions/runs/35806971916","source_commit":"333795a0a135317619af69fd11f191db595e86a7","artifact_id":10728885030,"artifact_name":"governed-78-rule-development-backtest","artifact_size_bytes":150865980,"artifact_expiry":"2026-12-22T01:36:15Z","external_revision_binding":"UNVERIFIED"},
       "payload_policy":{"development_window":"2016-2024","oos_2025_locked":True,"safe_members_opened":safe,"excluded_members_present_but_not_opened":[x for x in excluded if x in present],"excluded_payloads_opened":False},
       "source_payloads":payloads,
-      "summary":{"mtf_rows_2016_2024":mtf_rows,"mtf_naive_timestamps":mtf_naive,"mtf_blank_values_across_seven_fields":mtf_blanks,"murphy_rows":murphy["rows"],"murphy_distinct_rule_ids":len(murphy["rule_ids"] or []),"murphy_rule_ids":murphy["rule_ids"],"murphy_naive_timestamps":murphy["naive_timestamps"],"nison_rows":nison["rows"],"nison_distinct_rule_ids":len(nison["rule_ids"] or []),"nison_naive_timestamps":nison["naive_timestamps"],"expected_row_counts_match":counts_match,"hash_mismatches":mismatches},
+      "summary":{"mtf_rows_2016_2024":mtf_rows,"mtf_naive_timestamps":mtf_naive,"mtf_blank_values_across_seven_fields":mtf_blanks,"mtf_nonnumeric_or_nonfinite_values":mtf_nonnumeric,"mtf_complete_rows":mtf_complete_rows,"mtf_incomplete_rows_after_first_complete":mtf_incomplete_after_first,"mtf_missing_values_are_leading_warmup_only":mtf_incomplete_after_first==0,"murphy_rows":murphy["rows"],"murphy_distinct_rule_ids":len(murphy["rule_ids"] or []),"murphy_rule_ids":murphy["rule_ids"],"murphy_naive_timestamps":murphy["naive_timestamps"],"nison_rows":nison["rows"],"nison_distinct_rule_ids":len(nison["rule_ids"] or []),"nison_naive_timestamps":nison["naive_timestamps"],"expected_row_counts_match":counts_match,"hash_mismatches":mismatches},
       "admission_blockers":["MTF timestamps are timezone-naive; do not localize or infer UTC.","MTF seven-field producer/formula semantics remain unresolved; do not recode, average, or impute.","Murphy evidence contains only 7 of 34 expected rule IDs and has mixed timestamp semantics.","H1 and Market State members were not opened because the source bundle includes 2025.","Full Historical Context and Historical Outcome source CSVs are not in this artifact.","The artifact was acquired by path; exact immutable external revision binding remains unverified."],
       "decision":"DO_NOT_RUN_FULL_DECISION_BRAIN_BACKTEST","legacy_runner_executed":False,"2025_payloads_opened":False
     }
