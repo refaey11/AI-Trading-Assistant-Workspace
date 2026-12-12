@@ -5,9 +5,11 @@ on:
       - "RUNTIME/DECISION_RUNTIME_V1/offline_event_runner_v1.py"
       - "RUNTIME/DECISION_RUNTIME_V1/market_state_fixture_diagnostic_v1.py"
       - "BACKTEST/governed_runner_safety_audit_v1.py"
+      - "BACKTEST/historical_source_artifact_admission_v1.py"
       - "tests/decision_runtime/test_offline_event_runner_v1.py"
       - "tests/decision_runtime/test_market_state_fixture_diagnostic_v1.py"
       - "tests/decision_runtime/test_governed_runner_safety_audit_v1.py"
+      - "tests/decision_runtime/test_historical_source_artifact_admission_v1.py"
       - ".github/workflows/decision-brain-offline-event-runner-v1.yml"
   push:
     branches:
@@ -16,10 +18,15 @@ on:
       - "RUNTIME/DECISION_RUNTIME_V1/offline_event_runner_v1.py"
       - "RUNTIME/DECISION_RUNTIME_V1/market_state_fixture_diagnostic_v1.py"
       - "BACKTEST/governed_runner_safety_audit_v1.py"
+      - "BACKTEST/historical_source_artifact_admission_v1.py"
       - "tests/decision_runtime/test_offline_event_runner_v1.py"
       - "tests/decision_runtime/test_market_state_fixture_diagnostic_v1.py"
       - "tests/decision_runtime/test_governed_runner_safety_audit_v1.py"
+      - "tests/decision_runtime/test_historical_source_artifact_admission_v1.py"
       - ".github/workflows/decision-brain-offline-event-runner-v1.yml"
+permissions:
+  contents: read
+  actions: read
 jobs:
   offline-runner-contract:
     runs-on: ubuntu-latest
@@ -29,12 +36,19 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pytest pandas
-      - run: python -m pytest -q tests/decision_runtime/test_offline_event_runner_v1.py tests/decision_runtime/test_market_state_fixture_diagnostic_v1.py tests/decision_runtime/test_governed_runner_safety_audit_v1.py
+      - run: python -m pytest -q tests/decision_runtime/test_offline_event_runner_v1.py tests/decision_runtime/test_market_state_fixture_diagnostic_v1.py tests/decision_runtime/test_governed_runner_safety_audit_v1.py tests/decision_runtime/test_historical_source_artifact_admission_v1.py
       - run: python RUNTIME/DECISION_RUNTIME_V1/market_state_fixture_diagnostic_v1.py --output /tmp/market-state-fixture-diagnostic.json
       - run: python BACKTEST/governed_runner_safety_audit_v1.py --output /tmp/governed-runner-safety-audit.json
+      - name: Download retained 2016-2024 governed source artifact from GitHub Actions
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: gh run download 35806971916 --repo "$GITHUB_REPOSITORY" --name governed-78-rule-development-backtest --dir /tmp/governed-source
+      - name: Audit allowlisted historical source members (2025/2026 payloads excluded)
+        run: python BACKTEST/historical_source_artifact_admission_v1.py --source-dir /tmp/governed-source --output /tmp/historical-source-admission.json
       - uses: actions/upload-artifact@v4
         with:
           name: decision-brain-offline-diagnostics
           path: |
             /tmp/market-state-fixture-diagnostic.json
             /tmp/governed-runner-safety-audit.json
+            /tmp/historical-source-admission.json
