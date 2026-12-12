@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import sys
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
@@ -67,6 +68,7 @@ def load_research_assessor() -> Callable[[Mapping[str, Any]], dict[str, Any]]:
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load recovered Decision Brain: {brain_path}")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
 
     def assess(row: Mapping[str, Any]) -> dict[str, Any]:
